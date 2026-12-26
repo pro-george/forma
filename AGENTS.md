@@ -19,10 +19,19 @@ own rules further down still apply to that code. Forma-specific facts first:
 - Branches: `forma-next` is the SolidCraft v0.43.0 fork with Forma's kit, look and brand; `main-sc`
   is the earlier v0.29.0 fork that the live site was built from; `upstream` is the remote for
   tangency-labs/solidcraft.
-- Brand: the product is **Forma**. Its identity comes from Artea (floral white `#f5eee6`, dark slate
-  grey `#30321d`, lime `#d5e8b8`, terracotta `#b5642a`): the `artea` theme is the default, with
-  `artea-night` for dark; the interface face is Hanken Grotesk (OFL), since Artea's PP Mori is a
-  commercial face that cannot ship in a public repository; the mark is the F in `crates/look`.
+- Brand: the product is **Forma**. Its look is the Pro Creative design language of
+  library.procreative.ro (its `--pc-*` tokens): neutral white `#fafafa` / `#ffffff`, near-black
+  `#0b0b0b`, grey `#6e6e6e` and `#dcdcdc`, one orange accent `#ff3c00`; night ground `#0e0e10`.
+  The `procreative` theme is the default, with `procreative-night` for dark; both are generated
+  by `scripts/forma-theme.py` (edit the palettes there, not the JSON). The Artea themes (`artea`,
+  `artea-night`: floral white `#f5eee6`, dark slate grey `#30321d`, lime, terracotta) stay in the
+  list. Dimensions sit on one spacing scale, 4 / 8 / 12 / 16 / 24 (2 for hairlines): the tokens
+  `space_3`, `space_6`, `space_10` and `space_14` keep their names and hold the next step up, so
+  use a `space_*` token, never a literal, for a new gap. Radii are 6 / 12 / 20 with pill
+  controls; section captions are small tracked capitals; the selected ribbon tab is the solid
+  primary pill. The interface face is Hanken Grotesk (OFL): the identity's own faces (PP Neue
+  Montreal, Artea's PP Mori) are commercial and cannot ship in a public repository; the mark is
+  the F in `crates/look`.
   The interface crate's build script replaces "SolidCraft" with "Forma" in every message catalog,
   so catalogs stay upstream's files. Crate, binary and command names still say `solidcraft`.
   Reports and update checks point at pro-george/forma, never upstream.
@@ -43,8 +52,10 @@ own rules further down still apply to that code. Forma-specific facts first:
   (`CARGO_PROFILE_RELEASE_OPT_LEVEL=s` in the workflow; the numbers behind that are in its
   comment), and the loading screen shows the download's progress from `bytes` in `build.json`.
   `forma-check.yml` runs the look crate's tests. Upstream's other workflows are removed on purpose.
-- Preferences carry `forma_look`: a browser or settings file saved before Forma's own look moves
-  to the Artea theme once (`prefs::adopt_forma_look`). Raise `FORMA_LOOK` only to move everyone again.
+- Preferences carry `forma_look`: a browser or settings file saved before Forma's own look, or
+  under an earlier look on that look's own theme, moves to the current default theme once
+  (`prefs::adopt_forma_look`); a theme its user picked stays. Raise `FORMA_LOOK` only to move
+  everyone again.
 - Looking at the app here: `cargo build --profile ci -j 1 -p solidcraft` (the dev profile runs out of
   memory on a small machine), then run it under `Xvfb` with `--control <port>` and take
   `ui.screenshot`; `--theme-file <path>` follows a theme file without rebuilding. The context's lock

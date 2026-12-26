@@ -1,4 +1,9 @@
 //! Original light and dark palette values.
+//!
+//! Forma: the shared dimensions sit on one spacing scale (4, 8, 12, 16, 24; 2 for hairline gaps), the
+//! one library.procreative.ro uses (`--pc-space-*`). The off-scale tokens keep their names for the
+//! call sites and take the next step up: `space_3` is 4, `space_6` is 8, `space_10` is 12 and
+//! `space_14` is 16. Type sizes are whole points; section captions track at 0.08 em.
 use crate::{IconColors, Tokens};
 use egui::Color32;
 use solidcraft_color::AnalysisColors;
@@ -38,7 +43,7 @@ impl Tokens {
             file_action_height: 32.0,
             file_back_height: 40.0,
             file_recovery_icon: 32.0,
-            file_grid_gap: 14.0,
+            file_grid_gap: 16.0,
             file_background: Color32::from_rgb(247, 249, 251),
             file_surface: Color32::WHITE,
             file_border: Color32::from_rgb(224, 229, 236),
@@ -53,46 +58,46 @@ impl Tokens {
             file_recovery_ink: Color32::from_rgb(122, 74, 5),
             file_recovery_border: Color32::from_rgb(240, 210, 154),
             file_nav_width: 248.0,
-            file_nav_height: 38.0,
-            file_tile_height: 84.0,
+            file_nav_height: 40.0,
+            file_tile_height: 88.0,
             file_tile_icon: 44.0,
-            file_recent_height: 52.0,
-            file_sample_image_height: 84.0,
+            file_recent_height: 56.0,
+            file_sample_image_height: 88.0,
             file_content_inset_x: 40.0,
             file_content_inset_y: 32.0,
-            file_section_gap: 28.0,
+            file_section_gap: 32.0,
             font_start_title: 28.0,
             space_2: 2.0,
-            space_3: 3.0,
+            space_3: 4.0,
             space_4: 4.0,
-            space_6: 6.0,
+            space_6: 8.0,
             space_8: 8.0,
-            space_10: 10.0,
+            space_10: 12.0,
             space_12: 12.0,
-            space_14: 14.0,
+            space_14: 16.0,
             space_16: 16.0,
             space_24: 24.0,
             radius_sm: 4,
             radius_md: 6,
             radius_lg: 8,
             radius_xl: 10,
-            font_badge: 9.5,
+            font_badge: 10.0,
             font_micro: 10.0,
-            font_panel: 10.5,
+            font_panel: 11.0,
             font_small: 11.0,
-            font_caption: 11.5,
+            font_caption: 12.0,
             font_body: 12.0,
-            font_label: 12.5,
+            font_label: 13.0,
             font_button: 13.0,
             font_heading: 14.0,
             font_triad: 8.0,
-            font_compass: 13.5,
+            font_compass: 14.0,
             font_subtitle: 15.0,
             font_intro: 16.0,
             font_page_heading: 20.0,
-            font_article_heading: 17.0,
-            font_title: 22.0,
-            font_display: 26.0,
+            font_article_heading: 18.0,
+            font_title: 24.0,
+            font_display: 28.0,
             control_height: 28.0,
             form_ink: Color32::from_rgb(27, 36, 48),
             form_dim: Color32::from_rgb(74, 88, 104),
@@ -103,17 +108,17 @@ impl Tokens {
             form_success: Color32::from_rgb(39, 107, 44),
             form_success_fill: Color32::from_rgb(229, 242, 230),
             control_radius: 6,
-            form_label_width: 70.0,
-            form_gap_y: 5.0,
+            form_label_width: 72.0,
+            form_gap_y: 8.0,
             form_footer_height: 48.0,
             form_header_height: 40.0,
-            form_card_width: 264.0,
-            form_icon_size: 19.0,
-            form_close_size: 26.0,
-            form_inset: 9.0,
-            form_icon_inset: 4.5,
-            form_section_icon_size: 11.0,
-            form_checkbox_height: 22.0,
+            form_card_width: 288.0,
+            form_icon_size: 20.0,
+            form_close_size: 24.0,
+            form_inset: 12.0,
+            form_icon_inset: 4.0,
+            form_section_icon_size: 12.0,
+            form_checkbox_height: 24.0,
             form_button_height: 28.0,
             sketch_palette_width: 232.0,
             sketch_mode_size: 36.0,
@@ -121,8 +126,8 @@ impl Tokens {
             sketch_mode_border: 1.5,
             sketch_palette_alpha: 0.96,
             sketch_mode_tint: 0.12,
-            sketch_footer_icon_size: 15.0,
-            font_section_tracking: 0.04,
+            sketch_footer_icon_size: 16.0,
+            font_section_tracking: 0.08,
             app_bar: Color32::from_rgb(52, 56, 64),
             app_bar_separator: Color32::from_rgb(136, 145, 160),
             toolbar: Color32::from_rgb(246, 247, 249),
@@ -303,25 +308,25 @@ impl Tokens {
         let mut t = Tokens::light();
         // Shared typography and dense form dimensions stay identical in both palettes.
         t.font_triad = 8.0;
-        t.font_compass = 13.5;
+        t.font_compass = 14.0;
         t.font_subtitle = 15.0;
         t.font_intro = 16.0;
-        t.font_article_heading = 17.0;
-        t.font_title = 22.0;
-        t.font_display = 26.0;
+        t.font_article_heading = 18.0;
+        t.font_title = 24.0;
+        t.font_display = 28.0;
         t.control_height = 28.0;
         t.control_radius = 6;
-        t.form_label_width = 70.0;
-        t.form_gap_y = 5.0;
+        t.form_label_width = 72.0;
+        t.form_gap_y = 8.0;
         t.form_footer_height = 48.0;
         t.form_header_height = 40.0;
-        t.form_card_width = 264.0;
-        t.form_icon_size = 19.0;
-        t.form_close_size = 26.0;
-        t.form_inset = 9.0;
-        t.form_icon_inset = 4.5;
-        t.form_section_icon_size = 11.0;
-        t.form_checkbox_height = 22.0;
+        t.form_card_width = 288.0;
+        t.form_icon_size = 20.0;
+        t.form_close_size = 24.0;
+        t.form_inset = 12.0;
+        t.form_icon_inset = 4.0;
+        t.form_section_icon_size = 12.0;
+        t.form_checkbox_height = 24.0;
         t.form_button_height = 28.0;
         t.sketch_palette_width = 232.0;
         t.sketch_mode_size = 36.0;
@@ -329,8 +334,8 @@ impl Tokens {
         t.sketch_mode_border = 1.5;
         t.sketch_palette_alpha = 0.96;
         t.sketch_mode_tint = 0.12;
-        t.sketch_footer_icon_size = 15.0;
-        t.font_section_tracking = 0.04;
+        t.sketch_footer_icon_size = 16.0;
+        t.font_section_tracking = 0.08;
         t.file_dim = Color32::from_rgb(180, 187, 200);
         t.file_recovery_well = Color32::from_rgb(92, 68, 32);
         t.file_background = Color32::from_rgb(31, 35, 43);

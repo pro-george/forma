@@ -4814,13 +4814,12 @@ mod ribbon_label_tests {
     fn ordinary_tabs_keep_their_selected_hovered_and_idle_colors() {
         for t in tab_test_themes() {
             for tab in ["MODEL", "SURFACE", "SHEET METAL"] {
-                let accent = crate::workspace::tab_accent(&t, tab);
                 for hovered in [false, true] {
                     let none = Color32::TRANSPARENT;
-                    assert_eq!(
-                        ribbon::tab_style(&t, crate::workspace::tab_accent(&t, tab), false, true, hovered),
-                        ribbon::TabStyle { fill: accent.soft, ink: accent.ink, outline: none }
-                    );
+                    // Forma: the selected tab is the solid primary pill, in every workspace.
+                    let selected = ribbon::tab_style(&t, crate::workspace::tab_accent(&t, tab), false, true, hovered);
+                    assert_eq!(selected, ribbon::TabStyle { fill: t.form_primary_fill, ink: ribbon::on_primary(&t), outline: none });
+                    assert!(solidcraft_theme::contrast_ratio(selected.ink, selected.fill) >= 4.5, "{tab}: selected text must remain readable");
                     let idle = if hovered { t.hover } else { none };
                     assert_eq!(
                         ribbon::tab_style(&t, crate::workspace::tab_accent(&t, tab), false, false, hovered),

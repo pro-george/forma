@@ -25,7 +25,7 @@ mod tests {
         let themes = solidcraft_ui_kit::theme_files::read_builtin(BUILTIN).expect("every shipped theme file is valid");
         assert_eq!(themes.len(), BUILTIN.len());
         assert!(BUILTIN.windows(2).all(|pair| pair[0].0 < pair[1].0), "source entries are sorted by id");
-        for id in ["artea", "artea-night"] {
+        for id in ["procreative", "procreative-night", "artea", "artea-night"] {
             assert!(BUILTIN.iter().any(|(theme, _)| *theme == id), "{id} ships");
             // Through the kit, as the app finds its default theme: `install_tables` hands the files over.
             assert!(solidcraft_ui_kit::theme_files::find(id, &[]).is_some(), "{id} is installed");

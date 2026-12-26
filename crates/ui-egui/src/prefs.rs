@@ -1333,11 +1333,12 @@ preference_settings! {
     joint_rotation_fine: f64 = 0.1, PAGE_TOOLS;
     /// `dark`, `light` or `system` (follow the operating system), or a theme file's id: a
     /// built-in one (`gruvbox-dark`, …) or one of `custom_themes` (#2255).
-    // Forma: starts on its own theme (crates/look/themes/artea.json); upstream starts on "dark".
-    theme: String = "artea".into(), PAGE_APPEARANCE;
+    // Forma: starts on its own theme (crates/look/themes/procreative.json); upstream starts on "dark".
+    theme: String = "procreative".into(), PAGE_APPEARANCE;
     /// Forma: the look these preferences were saved under. A saved file without it comes from
     /// before Forma had its own look, when `theme` held SolidCraft's default rather than a
-    /// choice; `adopt_forma_look` moves such a file to Forma's theme, once.
+    /// choice; one saved under look 1 on an Artea theme was on that look's default.
+    /// `adopt_forma_look` moves such files to Forma's theme, once.
     forma_look: u32 = FORMA_LOOK;
     /// A picture behind the model in place of the view's background; empty for none.
     background_image: String = String::new(), PAGE_APPEARANCE;
@@ -4354,15 +4355,25 @@ fn limit_toolbar_tabs(mut p: Prefs) -> Prefs {
     p
 }
 
-/// Forma: the look a build saves its preferences under (see `Prefs::forma_look`).
-pub const FORMA_LOOK: u32 = 1;
+/// Forma: the look a build saves its preferences under (see `Prefs::forma_look`). Look 1 was the
+/// Artea theme; look 2 is the Pro Creative design language (`procreative`, `procreative-night`).
+pub const FORMA_LOOK: u32 = 2;
 
 /// Forma: preferences saved before Forma had its own look (`saved` has no `forma_look`) start on
-/// Forma's theme; ones saved since keep the theme their user chose. `saved` is the stored
-/// object `loaded` was read from.
+/// Forma's theme. Ones saved under an earlier look move with it when they were on that look's
+/// own theme (Artea to Pro Creative, Artea Night to Pro Creative Night); any other theme was
+/// their user's choice and stays, and Artea is still in the list. `saved` is the stored object
+/// `loaded` was read from.
 pub fn adopt_forma_look(saved: Option<&serde_json::Value>, loaded: &mut Prefs) {
-    if saved.and_then(|saved| saved.get("forma_look")).is_none() {
-        loaded.theme = Prefs::default().theme;
+    let look = saved.and_then(|saved| saved.get("forma_look")).and_then(serde_json::Value::as_u64);
+    match look {
+        None => loaded.theme = Prefs::default().theme,
+        Some(look) if look < u64::from(FORMA_LOOK) => match loaded.theme.as_str() {
+            "artea" => loaded.theme = "procreative".into(),
+            "artea-night" => loaded.theme = "procreative-night".into(),
+            _ => {}
+        },
+        Some(_) => {}
     }
     loaded.forma_look = FORMA_LOOK;
 }
@@ -12213,7 +12224,7 @@ mod tests {
         let mut loaded = lenient(&old);
         assert_eq!(loaded.theme, "dark");
         adopt_forma_look(Some(&old), &mut loaded);
-        assert_eq!((loaded.theme.as_str(), loaded.forma_look), ("artea", FORMA_LOOK));
+        assert_eq!((loaded.theme.as_str(), loaded.forma_look), ("procreative", FORMA_LOOK));
         // Saved again, it carries the mark, and a theme chosen afterwards stays.
         loaded.theme = "light".into();
         let saved = serde_json::to_value(&loaded).unwrap();
@@ -12221,6 +12232,14 @@ mod tests {
         adopt_forma_look(Some(&saved), &mut again);
         assert_eq!(again.theme, "light");
         assert_eq!(Prefs::default().forma_look, FORMA_LOOK, "a new install is on Forma's look");
+        // A file from the Artea look moves with the look when it was on that look's own theme;
+        // a theme its user picked stays.
+        for (before, after) in [("artea", "procreative"), ("artea-night", "procreative-night"), ("nord", "nord")] {
+            let saved = json!({"theme": before, "forma_look": 1});
+            let mut loaded = lenient(&saved);
+            adopt_forma_look(Some(&saved), &mut loaded);
+            assert_eq!((loaded.theme.as_str(), loaded.forma_look), (after, FORMA_LOOK), "{before}");
+        }
     }
 
     #[test]

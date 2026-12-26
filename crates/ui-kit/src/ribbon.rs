@@ -863,10 +863,10 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, more_rows: &mut dyn FnMut(
             solidcraft_ui_registry::publish_rect(h.reveal, lr);
         }
         let open = group.open || hidden_running;
-        let font = if open || hot { crate::type_face::semibold(t.font_caption) } else { FontId::proportional(t.font_caption) };
-        let label_width = painter.layout_no_wrap(group.label.to_string(), font, t.text_dim).size().x;
-        let ink = if open { accent.ink } else { t.text_dim };
-        text(ui, lr.center() - vec2(if exit { 0.0 } else { 6.0 }, 0.0), group.label, t.font_caption, ink, open || hot);
+        let ink = if open { accent.ink } else if hot { t.text } else { t.text_dim };
+        let caption = caption_galley(&painter, group.label, ink);
+        let label_width = caption.size().x;
+        galley_at(ui, lr.center() - vec2(if exit { 0.0 } else { 6.0 }, 0.0), caption, ink);
         if !exit {
             dropdown_arrow(&painter, pos2(lr.center().x + label_width / 2.0 + 1.0, lr.center().y + 0.5), ink);
         }
@@ -1032,17 +1032,32 @@ pub struct TabStyle {
 
 /// A contextual tab is the loudest tab when it is selected: the solid accent pill. Unselected,
 /// it looks like any unselected tab with its accent as an outline, so it still marks the context
-/// without outshining the selected tab. Ordinary tabs use the soft accent when selected and the
-/// hover colour when hovered.
+/// without outshining the selected tab. An ordinary tab is a segment of a pill control: selected
+/// it is the solid primary pill (the fill of a primary button, with whichever of the theme's
+/// on-fill inks reads best on it), hovered it takes the hover colour.
 pub fn tab_style(t: &Tokens, accent: TabAccent, contextual: bool, active: bool, hovered: bool) -> TabStyle {
     let idle = if hovered { t.hover } else { Color32::TRANSPARENT };
     let (fill, ink, outline) = match (contextual, active) {
         (true, true) => (accent.color, accent.on_fill(t), Color32::TRANSPARENT),
         (true, false) => (idle, t.text, accent.color),
-        (false, true) => (accent.soft, accent.ink, Color32::TRANSPARENT),
+        (false, true) => (t.form_primary_fill, on_primary(t), Color32::TRANSPARENT),
         (false, false) => (idle, t.text, Color32::TRANSPARENT),
     };
     TabStyle { fill, ink, outline }
+}
+
+/// The ink that reads best on the primary fill, of the theme's own on-fill colours.
+pub fn on_primary(t: &Tokens) -> Color32 {
+    let contrast = |ink: Color32| solidcraft_theme::contrast_ratio(ink, t.form_primary_fill);
+    [t.tab_on_fill_dark, t.panel].into_iter().fold(t.on_accent, |best, ink| if contrast(ink) > contrast(best) { ink } else { best })
+}
+
+/// A group's caption under its buttons: a small tracked capital line, as every section caption.
+fn caption_galley(painter: &egui::Painter, label: &str, ink: Color32) -> std::sync::Arc<egui::Galley> {
+    let t = Tokens::get();
+    let mut format = egui::TextFormat::simple(crate::type_face::semibold(t.font_micro), ink);
+    format.extra_letter_spacing = t.font_micro * t.font_section_tracking;
+    painter.layout_job(egui::text::LayoutJob::single_section(label.to_uppercase(), format))
 }
 
 /// The width of a tab or tab-row button labelled `label`.
