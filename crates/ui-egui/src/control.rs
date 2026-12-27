@@ -687,6 +687,8 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         "ui.documents" => ok(crate::documents::control(app, p)),
         "ui.operations" => wrap(crate::operations::control(app, p)),
         "ui.home" => with(p, |q| ui_home(app, q)),
+        // Forma: `ui.phone {on}`: the phone interface on or off whatever the window's width; `null` follows the width again.
+        "ui.phone" => ok(crate::phone::force(app, p.get("on").and_then(Value::as_bool))),
         "ui.set" => ui_set(app, p),
         "ui.view" => with(p, |q| ui_view(app, q)),
         "ui.camera" => wrap(camera(app, p)),

@@ -82,6 +82,17 @@ own rules further down still apply to that code. Forma-specific facts first:
   sections) with its dialogs in `crates/ui-egui/src/dialogs_arch.rs`. Its tests are the
   integration test `crates/engine/tests/architecture.rs`: the engine's own test crate runs out of
   memory on an 8 GB machine, an integration test does not.
+- Phone interface (`crates/ui-egui/src/phone.rs`): a window narrower than `phone::MAX_WIDTH`
+  (600 points) is a phone. It gets its own bar (`phone::top_bar`, in place of
+  `toolbar::app_bar`), the tool dock in the ribbon's place (`phone::dock`: groups and their
+  tools for Design, Architecture or the open sketch, listed in that file; a command that works
+  with a finger is added there, the rest stay desktop tools), command dialogs as a sheet on the
+  bottom of the view (`shell::panel_top`), the browser and history only while Items is on, and
+  finger-sized dimensions (`solidcraft_theme::set_touch`, `Tokens::touch`: never size a phone
+  control by hand). One finger orbits while nothing else wants the drag, two pan and pinch
+  (`navigation`). The control channel's `ui.phone {on}` forces it at any width, which is how to
+  look at it here: run the app under an `Xvfb` screen of 390x844. Its test is the integration
+  test `crates/ui-egui/tests/phone.rs`.
 - Forma's own standing rules: no prices anywhere in Forma; 3MF for Bambu Studio must carry per-part
   extruder slots (see `legacy-ts/packages/core/src/export/threemf.ts` for the proven layout); units
   are mm, Z up.

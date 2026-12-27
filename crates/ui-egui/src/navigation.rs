@@ -870,6 +870,22 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
             app.cam.pan(f64::from(pan.x), f64::from(pan.y), h);
         }
     }
+    // Forma: fingers on a touch screen. Two of them carry the model along and pinch it about the
+    // point between them (egui reports a trackpad's pinch as an event, a screen's as this).
+    let fingers = ui.input(|i| i.multi_touch().map(|t| (t.translation_delta, t.zoom_delta, t.center_pos)));
+    let fingers = fingers.filter(|(_, _, centre)| ui.is_enabled() && input_rect.contains(*centre) && !crate::shell::covered(app, *centre));
+    if let Some((moved, zoom, centre)) = fingers {
+        app.viewport.orbit_free = None;
+        app.cancel_view_animation();
+        if moved.is_finite() && moved != egui::Vec2::ZERO {
+            app.cam.pan(f64::from(moved.x), f64::from(moved.y), h);
+        }
+        if zoom.is_finite() && zoom > 0.0 && zoom != 1.0 {
+            let anchor = zoom_anchor(app, rect, Some(centre), caps.orbit);
+            zoom_in_view(app, 1.0 / f64::from(zoom), anchor);
+        }
+    }
+    let two_fingers = fingers.is_some();
     if wheel_inside && caps.orbit && trackpad_orbit && orbit_points != egui::Vec2::ZERO {
         app.cancel_view_animation();
         app.viewport.orbit_free = None;
@@ -954,6 +970,11 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
     } else {
         app.viewport.nav.or(app.viewport.primary_nav)
     };
+    // Forma: on a phone a finger dragged over the view turns the model, while no command, tool or
+    // sketch wants the drag for itself (the navigation bar's Pan and Zoom still take it over).
+    // The pointer egui makes of the first of two fingers turns nothing.
+    let finger_orbit = app.phone.on && caps.orbit && app.dialog.is_none() && app.tool.is_none() && app.ui.tab != "SKETCH";
+    let primary_nav = if two_fingers { None } else { primary_nav.or(finger_orbit.then_some(NavMode::Orbit)) };
     // The right button also clicks (the context menu), so it navigates only once the press can no
     // longer be a click: a Magic Mouse moves the pointer a fraction of a point as it is clicked (#5517).
     // On that frame the drag catches up with the whole way from the press, so none of it is lost.

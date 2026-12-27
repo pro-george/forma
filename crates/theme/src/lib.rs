@@ -40,6 +40,9 @@ thread_local! {
     /// The application bar's logo in the theme's accent instead of its own logo colours
     /// (Preferences › Interface › Logo), per thread like the rest.
     static LOGO_ACCENT: Cell<bool> = const { Cell::new(false) };
+    /// Forma: the width of the phone interface when it is on ([`set_touch`]); controls then take
+    /// finger-sized dimensions ([`Tokens::touch`]).
+    static TOUCH: Cell<Option<f32>> = const { Cell::new(None) };
     /// The 3D view's own dark or light when Preferences give it one ([`ViewportTheme`], #4146),
     /// per thread like the rest. `None`: the view is as dark as the window.
     static VIEWPORT_DARK: Cell<Option<bool>> = const { Cell::new(None) };
@@ -60,6 +63,8 @@ pub struct Environment {
     pub logo: bool,
     pub viewport: Option<bool>,
     pub background: Option<[u8; 3]>,
+    /// Forma: the phone interface's width, when it is on.
+    pub touch: Option<f32>,
 }
 
 impl Environment {
@@ -72,12 +77,18 @@ impl Environment {
             logo: LOGO_ACCENT.get(),
             viewport: VIEWPORT_DARK.get(),
             background: viewport_background(),
+            touch: touch(),
         }
     }
 
     /// A window palette with this state's logo accent and colour vision mode on top.
     pub fn window(self, tokens: Tokens) -> Tokens {
         let tokens = if self.logo { tokens.with_accent_logo() } else { tokens };
+        // Forma: a phone's dimensions, as `Tokens::themed` gives the built-in palettes.
+        let tokens = match self.touch {
+            Some(width) => tokens.touch(width),
+            None => tokens,
+        };
         tokens.with_vision(self.dark, self.vision)
     }
 }
@@ -397,6 +408,19 @@ pub fn set_custom(custom: Option<Custom>) -> bool {
 /// changed anything (the visuals follow on the next [`apply`]).
 pub fn set_logo_accent(on: bool) -> bool {
     LOGO_ACCENT.with(|c| c.replace(on) != on)
+}
+
+/// Forma: turn the phone interface's dimensions on for a window `width` points wide, or off with
+/// `None`. Returns whether that changed anything. Whole points only, so a window being resized
+/// does not make a new palette for every fraction.
+pub fn set_touch(width: Option<f32>) -> bool {
+    let width = width.filter(|w| w.is_finite() && *w > 0.0).map(f32::round);
+    TOUCH.with(|c| c.replace(width) != width)
+}
+
+/// Forma: the phone interface's width, when its dimensions are on ([`set_touch`]).
+pub fn touch() -> Option<f32> {
+    TOUCH.get()
 }
 
 /// The theme file palette [`set_custom`] last set on this thread.
@@ -1506,7 +1530,41 @@ impl Tokens {
         let custom = CUSTOM.get().filter(|c| c.dark == dark).map(|c| c.tokens);
         let t = custom.unwrap_or(if dark { Tokens::dark() } else { Tokens::light() });
         let t = if LOGO_ACCENT.get() { t.with_accent_logo() } else { t };
+        let t = match touch() {
+            Some(width) => t.touch(width),
+            None => t,
+        };
         t.with_vision(dark, mode)
+    }
+
+    /// Forma: these tokens for fingers, in a window `width` points wide: controls 40 points high
+    /// (a 44-point target with the row gap), larger type, and a card as wide as the window. The
+    /// corner radius grows with the control, so a pill stays a pill.
+    pub fn touch(mut self, width: f32) -> Tokens {
+        let grow = 40.0 / self.control_height.max(1.0);
+        self.control_radius = (f32::from(self.control_radius) * grow).round().min(255.0) as u8;
+        self.control_height = 40.0;
+        self.form_button_height = 40.0;
+        self.form_checkbox_height = 32.0;
+        self.form_header_height = 48.0;
+        self.form_footer_height = 64.0;
+        self.form_close_size = 32.0;
+        self.form_icon_size = 24.0;
+        self.form_section_icon_size = 16.0;
+        self.form_inset = 16.0;
+        self.form_label_width = 104.0;
+        self.form_card_width = (width - 2.0 * self.space_8).clamp(288.0, 440.0);
+        self.sketch_mode_size = 44.0;
+        self.font_badge = 11.0;
+        self.font_micro = 11.0;
+        self.font_panel = 13.0;
+        self.font_small = 13.0;
+        self.font_caption = 13.0;
+        self.font_body = 15.0;
+        self.font_label = 15.0;
+        self.font_button = 15.0;
+        self.font_heading = 17.0;
+        self
     }
 
     /// These tokens with the logo's three faces in shades of the accent: lighter, the accent

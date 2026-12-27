@@ -310,6 +310,9 @@ pub struct Panel<'a> {
     pub reset_scroll: bool,
     pub joined: Option<super::DockEdges>,
     pub grow_key: Option<egui::Id>,
+    /// Forma: the card is a sheet standing on the bottom of its viewport, growing upward as far
+    /// as its anchor: how a phone shows a command (the theme's touch dimensions are on).
+    pub sheet: bool,
 }
 
 pub struct WorkspaceOptions<'a> {
@@ -642,6 +645,7 @@ impl<'a> Panel<'a> {
             reset_scroll: false,
             joined: None,
             grow_key: None,
+            sheet: solidcraft_theme::touch().is_some(),
         }
     }
 
@@ -767,14 +771,18 @@ impl<'a> Panel<'a> {
             crate::frame::Side::Right => egui::pos2(anchor.x - outer_width.unwrap_or(inner_width), anchor.y),
             crate::frame::Side::Left => anchor,
         };
+        // Forma: a sheet hangs from nothing; it stands on the viewport's bottom edge and the
+        // anchor is the highest its top may reach.
+        let (pivot, place) =
+            if self.sheet { (egui::Align2::LEFT_BOTTOM, egui::pos2(left_top.x, viewport.bottom() - gap)) } else { (egui::Align2::LEFT_TOP, left_top) };
         // Keep drawing safe when even the header/footer cannot fit. egui clips the contents to
         // the remaining viewport; the normal small-height case still keeps both actions visible.
         let window = super::Container::new(ctx, super::Surface::Feature)
             .window(self.title)
             .id(self.id)
             .title_bar(false)
-            .pivot(egui::Align2::LEFT_TOP)
-            .fixed_pos(left_top)
+            .pivot(pivot)
+            .fixed_pos(place)
             .constrain(false)
             .collapsible(false)
             .resizable(false)
@@ -855,7 +863,11 @@ impl<'a> Panel<'a> {
                 - self.frame.inner_margin.bottomf()
                 - self.frame.stroke.width;
             let footer_height = if top.is_some() { 0.0 } else { t.form_footer_height };
-            let fields_height = (bottom - ui.cursor().top() - footer_height - ui.spacing().item_spacing.y).max(0.0);
+            // Forma: a sheet's fields have the room from its highest top down, not from where the
+            // card stood last frame (it stands on the bottom edge and grows upward).
+            let fields_top =
+                if self.sheet { self.bounded_anchor(ui.ctx()).y + (ui.cursor().top() - ui.max_rect().top()).max(0.0) } else { ui.cursor().top() };
+            let fields_height = (bottom - fields_top - footer_height - ui.spacing().item_spacing.y).max(0.0);
             let fields_height = match self.body_height {
                 Some(height) => fields_height.min(height),
                 None => self.body_rows.map_or(fields_height, |rows| fields_height.min(rows * t.control_height + t.space_12 * 2.0)),

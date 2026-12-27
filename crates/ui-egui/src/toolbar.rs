@@ -553,7 +553,7 @@ fn file_rows(app: &SolveApp) -> Vec<app_bar::FileRow> {
 }
 
 /// Runs the File menu's row `id` ([`file_rows`]).
-fn run_file_row(app: &mut SolveApp, id: &str) {
+pub(crate) fn run_file_row(app: &mut SolveApp, id: &str) {
     if let Some(id) = id.strip_prefix("plugins:") {
         crate::plugin_menu::choose(app, id);
         return;

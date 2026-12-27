@@ -7278,6 +7278,8 @@ fn paint_toast_ext(
         ToastPlace::Corner => crate::ui_kit::toast::Place::Corner,
         ToastPlace::Centre => crate::ui_kit::toast::Place::Centre,
     };
+    // Forma: on a phone the dock stands where a bottom message would go.
+    let free = crate::phone::above_dock(ui.ctx(), free);
     crate::ui_kit::toast::show(ui, free, place, text, lead, actions, extras)
 }
 

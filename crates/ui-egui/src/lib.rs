@@ -231,6 +231,7 @@ pub mod operations;
 pub mod panel_runtime;
 pub mod params_dialog;
 pub mod personal_sheet_rules;
+pub mod phone;
 pub(crate) mod pick_index;
 pub(crate) mod place_gizmo;
 pub mod plugin_install;
@@ -631,6 +632,8 @@ pub struct SolveApp {
     pub session: Session,
     pub ui: UiState,
     pub(crate) shell: shell::State,
+    /// Forma: the phone interface (`phone`).
+    pub(crate) phone: phone::State,
     pub cam: Camera,
     /// A view change in progress (axis view, Home, Fit); any mouse navigation cancels it.
     pub cam_anim: Option<CameraAnim>,
@@ -995,6 +998,7 @@ impl SolveApp {
             session,
             ui: UiState::default(),
             shell: Default::default(),
+            phone: Default::default(),
             cam: Camera::default(),
             cam_anim: None,
             view_gizmo: view_gizmo::State::default(),
@@ -3898,13 +3902,22 @@ impl SolveApp {
         }
         self.ui.layout.publish(ui.ctx());
         self.preferences.dialog_buttons.publish(ui.ctx());
-        self.preferences.toast_place.publish(ui.ctx());
+        // Forma: on a phone messages come up in the middle, over the dock, not in a corner column.
+        if self.phone.on {
+            viewport::ToastPlace::Centre.publish(ui.ctx());
+        } else {
+            self.preferences.toast_place.publish(ui.ctx());
+        }
         scenario::clear_handles();
         self.poll_feature_edit(ui.ctx());
         self.poll_deferred(ui.ctx());
         self.poll_delete_check(ui.ctx());
         timeline::tick_playback(self, ui.ctx());
-        if !self.embedded && !self.embed_editor {
+        // Forma: a narrow window is a phone, with its own bar, dock and finger-sized controls.
+        phone::begin(self, ui.ctx());
+        if self.phone.on {
+            phone::top_bar(self, ui);
+        } else if !self.embedded && !self.embed_editor {
             toolbar::app_bar(self, ui);
         }
         issue_report::CadInput::block(self, ui, report_input);

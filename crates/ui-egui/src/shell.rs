@@ -168,6 +168,10 @@ pub(crate) fn floating_editor_anchor(app: &SolveApp, ctx: &egui::Context) -> (eg
 
 pub(crate) fn panel_top(app: &SolveApp, viewport: Rect, bottom: f32, side: crate::frame::Side) -> f32 {
     let content = content_rect(app, viewport);
+    if app.phone.on {
+        // Forma: on a phone a command's card is a sheet standing on the bottom of the view.
+        return crate::phone::sheet_top(app, content, bottom);
+    }
     if side == crate::frame::Side::Right {
         // Both layouts use the measured compass, rather than a legacy fixed-height gap.
         // Reclaim that space on short views while keeping the panel usable.

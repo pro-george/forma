@@ -1343,7 +1343,8 @@ impl crate::SolveApp {
         } else {
             None
         };
-        let cards = if !self.embedded {
+        // Forma: a phone has no ribbon to leave room for.
+        let cards = if !self.embedded && !self.phone.on {
             let cards = crate::toolbar::shell_cards(self, placement);
             placement.min.y = cards.bottom.min(placement.bottom()).max(placement.top());
             vec![cards.workspace, cards.ribbon]
@@ -1354,7 +1355,7 @@ impl crate::SolveApp {
         placement.min.x += gap.min(placement.width() / 2.0);
         placement.max.x -= gap.min(placement.width());
         placement.max.y -= gap.min(placement.height());
-        if self.embedded {
+        if self.embedded || self.phone.on {
             placement.min.y += gap.min(placement.height());
         }
         let chrome: Vec<_> = cards
@@ -1456,7 +1457,10 @@ impl crate::SolveApp {
         // Chrome paints and receives input above the full-domain scene. Its
         // measured rectangles affect usable space, never the camera projection.
         crate::status_bar::show(self, ui);
-        if !self.embedded {
+        if self.phone.on {
+            // Forma: a phone has the dock in the ribbon's place.
+            crate::phone::dock(self, ui);
+        } else if !self.embedded {
             crate::toolbar::toolbar(self, ui);
         }
         crate::ui_kit::Container::new(ui.ctx(), crate::ui_kit::Surface::Viewport)
