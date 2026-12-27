@@ -72,3 +72,42 @@ fn the_dock_follows_the_workspace() {
     }
     assert!(!phone.iter().any(|n| n == "phone:tool:solid.extrude"), "the design's tools are the Design workspace's");
 }
+
+#[test]
+fn what_is_selected_brings_its_tools_forward() {
+    let mut h = design();
+    h.call("ui.phone", json!({"on": true}));
+    h.frames(3);
+    assert!(!handles(&mut h, "phone:group:").iter().any(|n| n == "phone:group:BODY"), "nothing is selected yet");
+    h.app.session.selection = vec![solidcraft_engine::Sel::Body { name: "Body1".into() }];
+    h.frames(3);
+    let groups = handles(&mut h, "phone:group:");
+    assert_eq!(groups.first().map(String::as_str), Some("phone:group:BODY"), "the selection's group leads: {groups:?}");
+    let tools = handles(&mut h, "phone:tool:");
+    assert_eq!(tools.first().map(String::as_str), Some("phone:tool:solid.move"), "and it is the one shown: {tools:?}");
+    for id in tools.iter().filter_map(|n| n.strip_prefix("phone:tool:")) {
+        assert!(solidcraft_engine::find_command(id).is_some(), "{id}");
+    }
+    // Nothing selected, nothing offered for it: the dock is back on its own groups.
+    h.app.session.selection.clear();
+    h.frames(3);
+    assert!(!handles(&mut h, "phone:group:").iter().any(|n| n == "phone:group:BODY"));
+    assert!(handles(&mut h, "phone:tool:").iter().any(|n| n == "phone:tool:solid.extrude"));
+}
+
+#[test]
+fn a_command_opens_as_a_folded_sheet_and_fingers_reach_the_view() {
+    let mut h = design();
+    h.call("ui.phone", json!({"on": true}));
+    h.frames(3);
+    h.call("ui.start", json!({"command": "solid.fillet"}));
+    h.frames(3);
+    assert_eq!(handles(&mut h, "dialog:sheet:fold").len(), 1, "the sheet has its fold");
+    assert_eq!(handles(&mut h, "dialog:ok").len(), 1, "and its actions, folded or not");
+    // Two fingers, as a touch screen reports them, are taken without the command ending.
+    let reply = h.call("ui.touch", json!({"fingers": [[150, 300, 150, 360], [240, 300, 240, 360]], "steps": 6}));
+    assert_eq!(reply["ok"], true, "{reply}");
+    h.frames(12);
+    assert_eq!(handles(&mut h, "dialog:ok").len(), 1, "the command is still open after a two-finger pan");
+    assert_eq!(h.call("ui.touch", json!({"fingers": []}))["ok"], false, "fingers are required");
+}

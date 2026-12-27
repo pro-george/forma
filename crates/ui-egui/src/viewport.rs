@@ -3650,8 +3650,11 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, other_sketch_points: bool, 
     let wireframe = app.ui.visual_style == 2;
     let hidden_edges = app.ui.visual_style == 3 && app.preferences.select_hidden_edges;
     let visible = |p: Vec3, slack: f64| kept(p) && (through || wireframe || hidden_from.is_none_or(|t| (p - o).dot(d) <= t + slack));
-    // Vertices (edge end points) and edges, within 7 and 6 points of the cursor.
-    let reach = crate::pick_index::reach(proj, pos, 8.0);
+    // Vertices (edge end points) and edges, within 7 and 6 points of the cursor. Forma: a finger
+    // is not a cursor's tip, so on a phone an edge is taken within 16 points of the tap and a
+    // vertex within 10: an edge can be hit, and a face is still most of what is under a tap.
+    let (vertex_px, edge_px) = if solidcraft_theme::touch().is_some() { (10.0, 16.0) } else { (7.0, 6.0) };
+    let reach = crate::pick_index::reach(proj, pos, edge_px + 2.0);
     let mut bestv = Near::new(all);
     let mut beste = Near::new(all);
     for (i, b) in st.bodies.iter().enumerate() {
@@ -3685,7 +3688,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, other_sketch_points: bool, 
                 for v in [e.first(), e.last()].into_iter().flatten().map(|v| at(*v)) {
                     if let Some(sp) = proj.to_screen(v) {
                         let dd = sp.distance(pos);
-                        if dd < 7.0 && visible(v, body_slack) && bestv.wants(dd) {
+                        if dd < vertex_px && visible(v, body_slack) && bestv.wants(dd) {
                             bestv.offer(dd, Hit::Vertex { body: b.name.clone(), point: v });
                         }
                     }
@@ -3703,7 +3706,7 @@ fn pick_hits(app: &SolveApp, proj: &Proj, pos: Pos2, other_sketch_points: bool, 
             let key = (dd, !seen);
             // A section cap still hides kept material; only ordinary faces permit hidden edges.
             let hidden = hidden_edges && kept(point) && cap.is_none_or(|t| (point - o).dot(d) <= t + body_slack);
-            if dd < 6.0 && beste.wants(key) && (seen || hidden) {
+            if dd < edge_px && beste.wants(key) && (seen || hidden) {
                 beste.offer(key, Hit::Edge { body: b.name.clone(), index: ei, mid: at(polyline_mid(e)), point });
             }
         }
@@ -8391,7 +8394,11 @@ pub(crate) fn show_host_controls(app: &mut SolveApp, ui: &mut egui::Ui, rect: Re
             crate::view_angles::show(app, ui, rect);
         }
     }
-    crate::navigation_bar_view::show(app, ui, rect);
+    // Forma: on a phone a command's sheet stands where the navigation bar floats, and its
+    // value boxes just above it; fingers turn, carry and pinch the view meanwhile.
+    if !(app.phone.on && app.dialog.is_some()) {
+        crate::navigation_bar_view::show(app, ui, rect);
+    }
 }
 
 /// Orientation controls share the layout reservation used by model fitting.

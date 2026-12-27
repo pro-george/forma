@@ -970,10 +970,12 @@ fn handle_input(app: &mut SolveApp, ui: &mut egui::Ui, rect: Rect, resp: &egui::
     } else {
         app.viewport.nav.or(app.viewport.primary_nav)
     };
-    // Forma: on a phone a finger dragged over the view turns the model, while no command, tool or
-    // sketch wants the drag for itself (the navigation bar's Pan and Zoom still take it over).
-    // The pointer egui makes of the first of two fingers turns nothing.
-    let finger_orbit = app.phone.on && caps.orbit && app.dialog.is_none() && app.tool.is_none() && app.ui.tab != "SKETCH";
+    // Forma: on a phone a finger dragged over the view turns the model, in a command too: a drag
+    // there never draws a selection box, which would drop what the command was started on. A
+    // handle under the finger takes the drag before the view does; a sketch keeps its own drags;
+    // the navigation bar's Pan and Zoom still take it over. The pointer egui makes of the first
+    // of two fingers turns nothing.
+    let finger_orbit = app.phone.on && caps.orbit && app.ui.tab != "SKETCH";
     let primary_nav = if two_fingers { None } else { primary_nav.or(finger_orbit.then_some(NavMode::Orbit)) };
     // The right button also clicks (the context menu), so it navigates only once the press can no
     // longer be a click: a Magic Mouse moves the pointer a fraction of a point as it is clicked (#5517).

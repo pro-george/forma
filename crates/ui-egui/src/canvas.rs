@@ -960,7 +960,29 @@ pub(crate) fn boxes_shown(ctx: &egui::Context) -> bool {
 /// Whether the command's value box takes the keyboard this frame: as the window opens, and after
 /// a pick. Without boxes in the view, it is left for the command window's value field (#9479).
 fn take_focus(ctx: &egui::Context, d: &mut Dialog) -> bool {
+    // Forma: on a phone a field takes the keyboard when it is tapped, never by itself: the
+    // keyboard coming up over half the screen each time a command starts hides the model.
+    if solidcraft_theme::touch().is_some() {
+        d.focus = false;
+        return false;
+    }
     boxes_shown(ctx) && std::mem::take(&mut d.focus)
+}
+
+/// Forma: where a value box stands on a phone: over the middle of the command's sheet, the first
+/// of a frame just above it and each further one above the last, clear of the model's handles
+/// (beside the arrow's tip it would sit under the finger, and take the press meant for the tip).
+fn touch_place(ctx: &egui::Context, sheet: egui::Rect, size: egui::Vec2) -> Pos2 {
+    let t = Tokens::get();
+    let key = egui::Id::unique("forma_touch_value_boxes");
+    let frame = ctx.cumulative_frame_nr();
+    let slot = ctx.data_mut(|d| {
+        let (seen, count) = d.get_temp::<(u64, u32)>(key).unwrap_or((frame, 0));
+        let slot = if seen == frame { count } else { 0 };
+        d.insert_temp(key, (frame, slot + 1));
+        slot
+    });
+    egui::pos2(sheet.center().x, sheet.top() - t.space_8 - slot as f32 * (size.y + t.space_4))
 }
 
 /// The command's main value in the viewport, next to the geometry: the keyboard goes here while
@@ -1032,11 +1054,14 @@ fn value_box_full(
     // #6608: the box moves out of the command window it would otherwise cover, and out of the
     // manipulator's handles: it keeps its place by its geometry, but a box that would cover
     // either of them moves out of it.
-    let at = if place.dialog.is_some() || place.handles.is_some() {
-        let kept = clear_of_dialog(rect_at(at, pivot, box_size(ui, area, label, note)), place);
-        pivot.pos_in_rect(&kept)
-    } else {
-        at
+    let touch = solidcraft_theme::touch().is_some();
+    let (at, pivot) = match crate::phone::sheet(ui.ctx()).filter(|_| touch) {
+        Some(sheet) => (touch_place(ui.ctx(), sheet, box_size(ui, area, label, note)), egui::Align2::CENTER_BOTTOM),
+        None if place.dialog.is_some() || place.handles.is_some() => {
+            let kept = clear_of_dialog(rect_at(at, pivot, box_size(ui, area, label, note)), place);
+            (pivot.pos_in_rect(&kept), pivot)
+        }
+        None => (at, pivot),
     };
     let mut field = None;
     // Background: under Preferences, Report a bug and other system windows (#9016). The box is
@@ -1050,7 +1075,8 @@ fn value_box_full(
                 );
                 let r = crate::ui_kit::canvas_value_field(ui, id, value, keep_tab);
                 crate::params_dialog::complete(ui, &r, value);
-                if select_all {
+                // Forma: not on a phone, where the keyboard waits for a tap on the field.
+                if select_all && !touch {
                     r.request_focus();
                     let n = value.chars().count();
                     let mut st = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
@@ -1230,16 +1256,19 @@ fn drag_arrow_to(
     let mut ts = tip(l)?;
     // Where the drawn arrow starts: the base, or past the cleared marker.
     let start = |ts: Pos2| if clear_px > 0.0 && (ts - bs).length() > clear_px { bs + (ts - bs).normalized() * clear_px } else { bs };
-    let at_tip = egui::Rect::from_center_size(ts, vec2(20.0, 20.0));
+    // Forma: under a finger the tip is a 44-point target and the stem reaches as far to each side.
+    let touch = solidcraft_theme::touch().is_some();
+    let (tip_side, stem_reach) = if touch { (44.0, 3.0 * ARROW_STEM_REACH) } else { (20.0, ARROW_STEM_REACH) };
+    let at_tip = egui::Rect::from_center_size(ts, vec2(tip_side, tip_side));
     // Over the stem, the arrow answers where the pointer is. A placement handle the arrow crosses
     // (the turn ring's grip) keeps the pointer: the arrow then answers nowhere.
     let hover = ui.input(|i| i.pointer.hover_pos());
     let on_handle = hover.is_some_and(crate::place_gizmo::drawn_at);
-    let on_stem = hover.filter(|p| !on_handle && !at_tip.contains(*p) && to_segment(*p, start(ts), ts) <= ARROW_STEM_REACH);
+    let on_stem = hover.filter(|p| !on_handle && !at_tip.contains(*p) && to_segment(*p, start(ts), ts) <= stem_reach);
     let area = if on_handle {
         egui::Rect::NOTHING
     } else {
-        on_stem.map_or(at_tip, |p| egui::Rect::from_center_size(p, vec2(2.0 * ARROW_STEM_REACH, 2.0 * ARROW_STEM_REACH)))
+        on_stem.map_or(at_tip, |p| egui::Rect::from_center_size(p, vec2(2.0 * stem_reach, 2.0 * stem_reach)))
     };
     let r = ui.interact(area, id, egui::Sense::drag());
     // How far along the arrow the press was short of its end: the drag keeps that gap.

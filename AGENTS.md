@@ -90,8 +90,15 @@ own rules further down still apply to that code. Forma-specific facts first:
   with a finger is added there, the rest stay desktop tools), command dialogs as a sheet on the
   bottom of the view (`shell::panel_top`), the browser and history only while Items is on, and
   finger-sized dimensions (`solidcraft_theme::set_touch`, `Tokens::touch`: never size a phone
-  control by hand). One finger orbits while nothing else wants the drag, two pan and pinch
-  (`navigation`). The control channel's `ui.phone {on}` forces it at any width, which is how to
+  control by hand). It is worked by touch, not by a pointer's habits: a tap selects, and what is
+  selected brings its own group of tools to the front of the dock (`FACE`, `EDGE`, `BODY`); a
+  command's sheet opens folded to its title and its two actions (the kit's `sheet_folded`) so
+  the model and its handles stay in view; handles are finger-sized (`canvas::drag_arrow_to`,
+  `gizmo::hit`) and an edge is taken within 16 points of a tap, a vertex within 10 (the picking
+  in `viewport.rs`); value boxes stand above the sheet and no field takes the keyboard until it is
+  tapped (`canvas::take_focus`). One finger always orbits in 3D, so a drag never draws a
+  selection box or drops a selection; two pan and pinch (`navigation`). `ui.touch {fingers}`
+  plays fingers for looking at gestures here. The control channel's `ui.phone {on}` forces it at any width, which is how to
   look at it here: run the app under an `Xvfb` screen of 390x844. Its test is the integration
   test `crates/ui-egui/tests/phone.rs`.
 - Forma's own standing rules: no prices anywhere in Forma; 3MF for Bambu Studio must carry per-part

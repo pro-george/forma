@@ -72,7 +72,8 @@ pub fn started(app: &SolveApp) -> bool {
 /// Note a press at `at` when it is on a planar face or a profile.
 pub fn press(app: &mut SolveApp, proj: &Proj, at: Pos2) {
     app.viewport.drag_extrude.gesture = None;
-    if !app.preferences.direct_interaction {
+    // Forma: on a phone a drag over the model turns the view; a face is pulled by its arrow.
+    if !app.preferences.direct_interaction || app.phone.on {
         return;
     }
     let hits = crate::viewport::pick(app, proj, at);

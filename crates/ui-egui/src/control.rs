@@ -697,6 +697,8 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         "ui.move" => with(p, |q| ui_move(app, q)),
         "ui.click" => with(p, |q| ui_click(app, q)),
         "ui.drag" => with(p, |q| ui_drag(app, q)),
+        // Forma: `ui.touch {fingers: [[x0, y0, x1, y1], ...], steps?}`: fingers on a touch screen.
+        "ui.touch" => ui_touch(app, &p),
         "ui.editFeature" => with(p, |q| ui_edit_feature(app, q)),
         "ui.editFolder" => ui_edit_folder(app, p),
         "ui.selection" => ui_selection(app),
@@ -1236,6 +1238,44 @@ fn ui_click(app: &mut SolveApp, q: params::Click) -> Outcome {
 }
 
 /// `ui.drag {x0, y0, x1, y1, button?, steps?, hold?, hold_end?, via?}`: press, move, release.
+/// Forma: fingers on a touch screen, for trying the phone interface's gestures without one. Each
+/// of `fingers` is `[x0, y0, x1, y1]`: they go down together at their first points, move to their
+/// second in `steps` frames (12 unless given) and lift. As a browser does, the first finger is
+/// the pointer too. One finger is a drag by touch; two moving alike are a pan, two moving apart
+/// or together a pinch.
+fn ui_touch(app: &mut SolveApp, p: &Value) -> Outcome {
+    let finger = |f: &Value| {
+        let n: Vec<f32> = f.as_array()?.iter().filter_map(|v| v.as_f64().map(|v| v as f32)).collect();
+        (n.len() == 4 && n.iter().all(|v| v.is_finite())).then(|| (egui::pos2(n[0], n[1]), egui::pos2(n[2], n[3])))
+    };
+    let fingers: Vec<(egui::Pos2, egui::Pos2)> =
+        p.get("fingers").and_then(Value::as_array).map(|list| list.iter().filter_map(finger).take(5).collect()).unwrap_or_default();
+    let Some(&(from, to)) = fingers.first() else {
+        return err("fingers: [[x0, y0, x1, y1], ...] is required");
+    };
+    let steps = p.get("steps").and_then(Value::as_f64).filter(|s| s.is_finite()).unwrap_or(12.0).clamp(1.0, 200.0) as usize;
+    let touch = |id: usize, phase: egui::TouchPhase, pos: egui::Pos2| egui::Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(id as u64),
+        phase,
+        pos,
+        force: None,
+    };
+    // A frame takes the events up to its pointer event: each frame is every finger, then the pointer.
+    app.synthetic.push(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+    app.synthetic.push(egui::Event::PointerMoved(from));
+    app.synthetic.extend(fingers.iter().enumerate().map(|(i, f)| touch(i, egui::TouchPhase::Start, f.0)));
+    app.synthetic.push(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+    for k in 1..=steps {
+        let at = |f: &(egui::Pos2, egui::Pos2)| f.0 + (f.1 - f.0) * (k as f32 / steps as f32);
+        app.synthetic.extend(fingers.iter().enumerate().map(|(i, f)| touch(i, egui::TouchPhase::Move, at(f))));
+        app.synthetic.push(egui::Event::PointerMoved(at(&(from, to))));
+    }
+    app.synthetic.extend(fingers.iter().enumerate().map(|(i, f)| touch(i, egui::TouchPhase::End, f.1)));
+    app.synthetic.push(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    ok(json!({"fingers": fingers.len(), "steps": steps}))
+}
+
 fn ui_drag(app: &mut SolveApp, q: params::Drag) -> Outcome {
     let (button, modifiers) = (q.button.egui(), q.mods.press());
     let (a, z) = (egui::pos2(q.x0 as f32, q.y0 as f32), egui::pos2(q.x1 as f32, q.y1 as f32));

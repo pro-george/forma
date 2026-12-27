@@ -863,6 +863,29 @@ impl<'a> Panel<'a> {
                 - self.frame.inner_margin.bottomf()
                 - self.frame.stroke.width;
             let footer_height = if top.is_some() { 0.0 } else { t.form_footer_height };
+            // Forma: a sheet opens folded, as a bar with its title and its two actions, so the
+            // model and its handles stay in view; a tap on the title opens its fields and folds
+            // them again. The fields are laid out either way, so the command keeps computing.
+            let folded = self.sheet && {
+                let key = self.id.with("sheet_folded");
+                let mut folded = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or(true);
+                let title = egui::Rect::from_min_max(band.min, egui::pos2(band.right() - band.height(), band.bottom()));
+                let tap = ui.interact(title, key, egui::Sense::click());
+                solidcraft_ui_registry::publish_handle("dialog:sheet:fold", title.center());
+                if tap.clicked() {
+                    folded = !folded;
+                    ui.ctx().data_mut(|d| d.insert_temp(key, folded));
+                }
+                // The grip every bottom sheet has, and which way a tap takes it.
+                let grip = egui::Rect::from_center_size(egui::pos2(band.center().x, band.top() + t.space_6), vec2(t.space_24 + t.space_12, t.space_4));
+                ui.painter().rect_filled(grip, t.space_2, t.dialog_rule);
+                let mid = egui::pos2(band.right() - band.height() - t.space_16, band.center().y);
+                let (dx, dy) = (5.0, if folded { -2.5 } else { 2.5 });
+                let stroke = egui::Stroke::new(1.5, t.form_dim);
+                ui.painter().line_segment([mid + vec2(-dx, -dy), mid + vec2(0.0, dy)], stroke);
+                ui.painter().line_segment([mid + vec2(0.0, dy), mid + vec2(dx, -dy)], stroke);
+                folded
+            };
             // Forma: a sheet's fields have the room from its highest top down, not from where the
             // card stood last frame (it stands on the bottom edge and grows upward).
             let fields_top =
@@ -872,6 +895,7 @@ impl<'a> Panel<'a> {
                 Some(height) => fields_height.min(height),
                 None => self.body_rows.map_or(fields_height, |rows| fields_height.min(rows * t.control_height + t.space_12 * 2.0)),
             };
+            let fields_height = if folded { 0.0 } else { fields_height };
             let fields_rect = egui::Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), fields_height));
             let state = if collapsed.as_deref().copied().unwrap_or(false) {
                 solidcraft_ui_registry::publish_count("dialog:body:content_height", 0.0);

@@ -4374,6 +4374,11 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         d.focus = false;
         d.restore_value_focus = true;
     }
+    // Forma: on a phone no field takes the keyboard by itself (see `canvas::take_focus`).
+    if solidcraft_theme::touch().is_some() {
+        d.focus = false;
+        d.restore_value_focus = false;
+    }
     // The editor loses the keyboard while the click is still being handled, possibly in a later
     // pass of the same frame, so give it back once the pointer is idle again.
     let pointer_busy = ctx.input(|i| i.pointer.any_down() || i.pointer.any_pressed() || i.pointer.any_released());

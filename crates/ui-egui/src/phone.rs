@@ -47,6 +47,10 @@ pub(crate) struct State {
     menu: bool,
     /// The dock's chosen group, for each set of groups.
     group: [usize; 3],
+    /// The group for what is selected ("FACE", "EDGE", "BODY") as of last frame, and whether it
+    /// is the chosen one: it comes forward when the kind of selection changes.
+    context: &'static str,
+    context_on: bool,
     /// The desktop's own choice of browser and history, put back when the window widens.
     desktop_panels: Option<(bool, bool)>,
     /// Where the dock was drawn.
@@ -103,6 +107,12 @@ const SKETCH: &[Group] = &[
     ),
 ];
 
+/// What the dock offers first for a selection: the tools that act on that kind of thing, so a
+/// tap on the model is followed by what can be done to it.
+const FACE: Group = ("FACE", &["solid.press_pull", "sketch.create", "solid.shell", "solid.hole", "inspect.measure"]);
+const EDGE: Group = ("EDGE", &["solid.fillet", "solid.chamfer", "inspect.measure"]);
+const BODY: Group = ("BODY", &["solid.move", "solid.combine", "solid.mirror", "solid.scale", "solid.remove", "inspect.measure"]);
+
 /// The menu's rows: a File menu row id ([`crate::toolbar::run_file_row`]), or one of this menu's own.
 const MENU: &[(&str, &str)] = &[
     ("new", "ui.new_design"),
@@ -142,6 +152,23 @@ pub(crate) fn begin(app: &mut SolveApp, ctx: &egui::Context) {
     if solidcraft_theme::set_touch(on.then_some(width)) {
         ctx.request_repaint();
     }
+    // Where the command's sheet stood last frame, for what stands on it (`sheet`).
+    let sheet = app.viewport.dialog_rect.filter(|_| on && app.dialog.is_some());
+    ctx.data_mut(|d| match sheet {
+        Some(rect) => {
+            d.insert_temp(sheet_id(), rect);
+        }
+        None => d.remove::<Rect>(sheet_id()),
+    });
+}
+
+fn sheet_id() -> Id {
+    Id::unique("forma_phone_sheet")
+}
+
+/// The open command's sheet on a phone, as it stood last frame.
+pub(crate) fn sheet(ctx: &egui::Context) -> Option<Rect> {
+    ctx.data(|d| d.get_temp::<Rect>(sheet_id()))
 }
 
 /// The phone's bar, in place of the desktop's application bar.
@@ -302,6 +329,30 @@ fn groups(app: &SolveApp) -> (&'static [Group], usize) {
     }
 }
 
+/// The group for the selection, when it is all faces, all edges or all bodies.
+fn context_group(app: &SolveApp) -> Option<Group> {
+    use solidcraft_engine::Sel;
+    let kind = |sel: &Sel| match sel {
+        Sel::Face { .. } => Some(FACE),
+        Sel::Edge { .. } => Some(EDGE),
+        Sel::Body { .. } => Some(BODY),
+        _ => None,
+    };
+    let mut kinds = app.session.selection.iter().map(kind);
+    let first = kinds.next()??;
+    kinds.all(|k| k.is_some_and(|k| k.0 == first.0)).then_some(first)
+}
+
+/// A group's name on its chip.
+fn group_label(app: &SolveApp, name: &str) -> String {
+    match name {
+        "FACE" => app.tr_label("Face").to_string(),
+        "EDGE" => app.tr_label("Edge").to_string(),
+        "BODY" => app.tr_label("Body").to_string(),
+        _ => crate::toolbar::ribbon_label(app, name),
+    }
+}
+
 /// A command's name as the ribbon shows it.
 fn command_label(app: &SolveApp, command: &solidcraft_engine::CommandSpec) -> String {
     let key = format!("cmd.{}", command.id);
@@ -322,16 +373,25 @@ pub(crate) fn dock(app: &mut SolveApp, ui: &mut egui::Ui) {
     let screen = ctx.content_rect();
     let gap = t.space_8;
     let full = (screen.width() - 2.0 * gap - 2.0 * t.space_4).max(TOOL.x);
-    let (sets, slot) = groups(app);
-    let at = app.phone.group[slot].min(sets.len().saturating_sub(1));
+    let (base, slot) = groups(app);
     let sketching = slot == 2;
+    // What is selected brings its own group, first in the row and chosen when it appears.
+    let context = context_group(app).filter(|_| !sketching);
+    let named = context.map_or("", |group| group.0);
+    if named != app.phone.context {
+        app.phone.context = named;
+        app.phone.context_on = context.is_some();
+    }
+    let sets: Vec<Group> = context.into_iter().chain(base.iter().copied()).collect();
+    let offset = usize::from(context.is_some());
+    let at = if context.is_some() && app.phone.context_on { 0 } else { (app.phone.group[slot] + offset).min(sets.len().saturating_sub(1)) };
     // The dock is as wide as what is in it, up to the screen: its groups (with Finish Sketch) or
     // the chosen group's tools, whichever is wider. It glides to its new width when the group or
     // the work changes; past the screen's width the rows scroll.
     let width = {
         let measure = |text: String, font: egui::FontId| ui.painter().layout_no_wrap(text, font, t.text).size().x;
         let chip = crate::ui_kit::type_face::semibold(t.font_small);
-        let chips: f32 = sets.iter().map(|(name, _)| measure(crate::toolbar::ribbon_label(app, name), chip.clone()) + 2.0 * t.space_12 + t.space_4).sum();
+        let chips: f32 = sets.iter().map(|(name, _)| measure(group_label(app, name), chip.clone()) + 2.0 * t.space_12 + t.space_4).sum();
         let finish = sketching.then(|| solidcraft_engine::find_command("sketch.finish")).flatten();
         let finish = finish.map_or(0.0, |finish| measure(command_label(app, finish), chip.clone()) + 2.0 * t.space_16 + t.space_8);
         let tools: f32 = sets.get(at).map_or(&[][..], |group| group.1).iter().filter_map(|id| solidcraft_engine::find_command(id)).map(|c| tool_width(ui, app, c)).sum();
@@ -372,7 +432,7 @@ pub(crate) fn dock(app: &mut SolveApp, ui: &mut egui::Ui) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing = vec2(t.space_4, 0.0);
                     for (index, (name, _)) in sets.iter().enumerate() {
-                        let label = crate::toolbar::ribbon_label(app, name);
+                        let label = group_label(app, name);
                         let on = index == at;
                         let font = if on { crate::ui_kit::type_face::semibold(t.font_small) } else { crate::ui_kit::type_face::medium(t.font_small) };
                         let ink = if on { crate::ribbon::on_primary(&t) } else { t.text_dim };
@@ -416,7 +476,10 @@ pub(crate) fn dock(app: &mut SolveApp, ui: &mut egui::Ui) {
     ctx.data_mut(|d| d.insert_temp(dock_id(), card.response.rect));
     crate::shell::register_panel(app, "phone:dock", Some(card.response.rect));
     if let Some(index) = choose {
-        app.phone.group[slot] = index;
+        app.phone.context_on = context.is_some() && index == 0;
+        if !app.phone.context_on {
+            app.phone.group[slot] = index.saturating_sub(offset);
+        }
     }
     if let Some(id) = start {
         app.start(id);
