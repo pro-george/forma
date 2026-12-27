@@ -538,6 +538,9 @@ pub struct Out {
     pub actions: Vec<Action>,
     pub groups: Vec<GroupOut>,
     pub buttons: Vec<Drawn>,
+    /// Forma: the width the row takes from its left edge with every group whole, whatever room
+    /// it was given: what a card that hugs its row is sized by.
+    pub natural: f32,
 }
 
 /// The dropdown chevron every ribbon menu shares.
@@ -627,7 +630,9 @@ pub fn show(ui: &mut egui::Ui, row: &Row, rect: Rect, more_rows: &mut dyn FnMut(
         h.trimmed_count,
         plans.iter().zip(&sizes).filter(|(p, s)| p.fit == Fit::Buttons && p.shown < s.buttons.len()).count() as f64,
     );
-    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new() };
+    let whole: Vec<Plan> = sizes.get(..normal).unwrap_or_default().iter().map(Plan::full).collect();
+    let natural = used(&whole) + 4.0 + exit_width + exit_gap;
+    let mut out = Out { actions: Vec::new(), groups: Vec::new(), buttons: Vec::new(), natural };
     let mut overflow = Vec::new();
     let accent = row.accent;
     for (gi, (group, plan)) in row.groups.iter().zip(plans).enumerate() {
@@ -1019,6 +1024,9 @@ pub enum TabAction {
 pub struct TabsOut {
     pub actions: Vec<TabAction>,
     pub search: Rect,
+    /// Forma: the width the row takes with every tab, the search field and its buttons, and a
+    /// gap between the tabs and the field.
+    pub natural: f32,
 }
 
 /// How one tab is painted: its fill, its label colour and an outline (`Color32::TRANSPARENT` for
@@ -1177,7 +1185,9 @@ pub fn tabs(ui: &mut egui::Ui, row_data: &Tabs, row: Rect) -> TabsOut {
             t.toolbar.lerp_to_gamma(t.border, 0.5),
         );
     }
-    TabsOut { actions, search }
+    let field = if row_data.search_width > 0.0 { t.space_24 + row_data.search_width } else { 0.0 };
+    let natural = inset + tabs_width + field + buttons_width + inset;
+    TabsOut { actions, search, natural }
 }
 
 /// A group menu's row height.

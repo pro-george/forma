@@ -18,6 +18,11 @@ pub(crate) struct State {
     pub content: Option<Rect>,
     /// The status bar along the window's bottom edge, while it is shown (#7243).
     pub status_bar: Option<Rect>,
+    /// Forma: the widths the ribbon's tab row and button row want with nothing folded, as drawn
+    /// last frame, and the width its card is shown at now (it eases to the wider of the two).
+    pub ribbon_tabs: f32,
+    pub ribbon_row: f32,
+    pub ribbon_width: Option<f32>,
 }
 
 /// Register the actual card, so fitting and pointer shielding use the same rectangle.

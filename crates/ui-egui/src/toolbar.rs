@@ -925,6 +925,7 @@ fn ribbon_tabs(app: &mut SolveApp, ui: &mut egui::Ui, row: Rect) -> Option<bool>
         };
         ribbon::tabs(ui, &row_data, row)
     };
+    app.shell.ribbon_tabs = out.natural;
     // The single editor is drawn on the foreground layer by shortcut_box::show, so it
     // can grow over the ribbon without being clipped to the tab row.
     if in_ribbon {
@@ -960,8 +961,34 @@ pub(crate) fn shell_cards(app: &SolveApp, available: Rect) -> crate::ui_kit::Car
     if crate::render_workspace::active(app) {
         crate::ui_kit::StageBar::cards(available)
     } else {
-        crate::ui_kit::Cards::new(available, shell_layout(app), reserved_height(app), WORKSPACE_WIDTH)
+        hug(app, crate::ui_kit::Cards::new(available, shell_layout(app), reserved_height(app), WORKSPACE_WIDTH))
     }
+}
+
+/// Forma: the floating ribbon card is as wide as what is in it (its tabs with the search field,
+/// or its buttons, whichever is wider), not as wide as the window: it grows and shrinks with the
+/// tab's tools, and gives the rest of the row to the view. A window too narrow for it all keeps
+/// the card at the room there is, where its groups fold as they always did.
+fn hug(app: &SolveApp, mut cards: crate::ui_kit::Cards) -> crate::ui_kit::Cards {
+    if !Container::for_layout(shell_layout(app), Surface::Panel).floating() {
+        return cards;
+    }
+    if let Some(width) = app.shell.ribbon_width.filter(|w| w.is_finite() && *w > 0.0) {
+        cards.ribbon.max.x = cards.ribbon.max.x.min(cards.ribbon.min.x + width).max(cards.ribbon.min.x);
+    }
+    cards
+}
+
+/// The width [`hug`] shows the ribbon card at this frame: eased toward what last frame's rows
+/// wanted, so the card glides when a tab with more or fewer tools is chosen.
+fn ease_ribbon(app: &mut SolveApp, ctx: &egui::Context) {
+    let wanted = app.shell.ribbon_tabs.max(app.shell.ribbon_row);
+    if !wanted.is_finite() || wanted <= 0.0 {
+        return;
+    }
+    // A whole point more than the rows measure, so rounding never folds the last group.
+    let shown = ctx.animate_value_with_time(egui::Id::unique("forma_ribbon_width"), wanted.ceil() + 1.0, 0.16);
+    app.shell.ribbon_width = Some(shown);
 }
 
 /// The ribbon is folded to its tab row (`ribbon_tabs_only`, #10112). The Render workspace keeps
@@ -997,7 +1024,9 @@ pub fn toolbar(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.ui.ribbon_open = false;
     }
     let available = ui.available_rect_before_wrap();
+    ease_ribbon(app, ui.ctx());
     let cards = shell_cards(app, available);
+    solidcraft_ui_registry::publish_handle("ribbon:card:end", cards.ribbon.right_center());
     let height = if floating { cards.bottom - available.top() } else { reserved_height(app) };
     let fill = if floating { Color32::TRANSPARENT } else { t.toolbar };
     let host = Container::for_layout(layout, Surface::Chrome);
@@ -1031,7 +1060,7 @@ fn open_ribbon(app: &mut SolveApp, ui: &mut egui::Ui, available: Rect, folded: R
     let layout = shell_layout(app);
     let floating = Container::for_layout(layout, Surface::Panel).floating();
     let full = ribbon_height(app.preferences.ribbon_labels);
-    let cards = crate::ui_kit::Cards::new(available, layout, full, WORKSPACE_WIDTH);
+    let cards = hug(app, crate::ui_kit::Cards::new(available, layout, full, WORKSPACE_WIDTH));
     let r = if floating {
         Rect::from_min_max(cards.workspace.min, cards.ribbon.max)
     } else {
@@ -1594,6 +1623,7 @@ fn ribbon_contents(app: &mut SolveApp, ui: &mut egui::Ui, shape: RibbonShape) ->
             };
             ribbon::show(ui, &row, Rect::from_min_max(pos2(ribbon_left, top), r.max), &mut more_rows)
         };
+        app.shell.ribbon_row = out.natural;
         crate::plugin_slots::restore_group_indices(&mut out, builtin_groups, plugin_groups.len(), panels.exit);
         // The app's part of each button: its hover text, drags, the search's preview, deferred
         // persistent paint and a family's variants menu.

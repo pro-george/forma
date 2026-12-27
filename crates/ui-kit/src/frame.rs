@@ -2,9 +2,10 @@
 
 use egui::{Pos2, Ui};
 
-/// Width limits of a docked command dialog.
+/// Width limits of a docked command dialog. Forma: the widest is 400, since the dense card is
+/// 288 wide with 12-point insets (it was 380 for a 264 card), which the widest dialog's rows need.
 pub const DIALOG_MIN_W: f32 = 260.0;
-pub const DIALOG_MAX_W: f32 = 380.0;
+pub const DIALOG_MAX_W: f32 = 400.0;
 /// Which edge of the viewport a docked panel sits against. The Sketch Palette holds the right
 /// edge while a sketch is open, so a dialog started there takes the left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

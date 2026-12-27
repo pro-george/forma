@@ -153,3 +153,27 @@ fn floating_windows_stay_within_limits() {
         assert!(w <= limit + 4.0, "{layer:?} is {w} px wide");
     }
 }
+
+/// Forma: the floating ribbon card is as wide as its rows, not as wide as the window, and every
+/// button it draws is inside it.
+#[test]
+fn the_ribbon_card_hugs_its_rows() {
+    let mut h = fresh();
+    h.call("engine.execute", json!({"command": "solid.box", "params": {"length": 40, "width": 30, "height": 20}}));
+    h.frames(40);
+    let at = |h: &mut Harness, prefix: &str| -> Vec<(String, f32)> {
+        let reply = h.call("ui.handles", json!({"prefix": prefix}));
+        reply["result"]
+            .as_array()
+            .map(|list| list.iter().filter_map(|v| Some((v["name"].as_str()?.to_owned(), v["x"].as_f64()? as f32))).collect())
+            .unwrap_or_default()
+    };
+    let end = at(&mut h, "ribbon:card:end").first().map(|(_, x)| *x).expect("the ribbon card is drawn");
+    let window = h.ctx.content_rect().right();
+    assert!(end < window - 100.0, "the card ends at {end}, well before the window's edge at {window}");
+    let buttons = at(&mut h, "toolbar:");
+    assert!(buttons.len() > 6, "{buttons:?}");
+    for (name, x) in buttons {
+        assert!(x < end, "{name} at {x} is inside the card, which ends at {end}");
+    }
+}

@@ -5,7 +5,8 @@
 //! - a slim bar on top: Home, the design's name, Undo, Redo, Items and a menu (new, open, save,
 //!   export, workspace, settings);
 //! - the model over the whole screen;
-//! - a dock at the bottom: a row of groups and under it the group's tools, both scrolled sideways.
+//! - a dock at the bottom: a row of groups and under it the group's tools, as wide as what is in
+//!   it and scrolled sideways past the screen's width.
 //!   It follows what is being done: the design's tools, the Architecture workspace's, or the
 //!   sketch's with Finish Sketch beside the groups;
 //! - command dialogs as a sheet over the bottom of the screen, in the dock's place, with
@@ -320,10 +321,23 @@ pub(crate) fn dock(app: &mut SolveApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let screen = ctx.content_rect();
     let gap = t.space_8;
-    let width = (screen.width() - 2.0 * gap - 2.0 * t.space_4).max(TOOL.x);
+    let full = (screen.width() - 2.0 * gap - 2.0 * t.space_4).max(TOOL.x);
     let (sets, slot) = groups(app);
     let at = app.phone.group[slot].min(sets.len().saturating_sub(1));
     let sketching = slot == 2;
+    // The dock is as wide as what is in it, up to the screen: its groups (with Finish Sketch) or
+    // the chosen group's tools, whichever is wider. It glides to its new width when the group or
+    // the work changes; past the screen's width the rows scroll.
+    let width = {
+        let measure = |text: String, font: egui::FontId| ui.painter().layout_no_wrap(text, font, t.text).size().x;
+        let chip = crate::ui_kit::type_face::semibold(t.font_small);
+        let chips: f32 = sets.iter().map(|(name, _)| measure(crate::toolbar::ribbon_label(app, name), chip.clone()) + 2.0 * t.space_12 + t.space_4).sum();
+        let finish = sketching.then(|| solidcraft_engine::find_command("sketch.finish")).flatten();
+        let finish = finish.map_or(0.0, |finish| measure(command_label(app, finish), chip.clone()) + 2.0 * t.space_16 + t.space_8);
+        let tools: f32 = sets.get(at).map_or(&[][..], |group| group.1).iter().filter_map(|id| solidcraft_engine::find_command(id)).map(|c| tool_width(ui, app, c)).sum();
+        let wanted = (chips + finish).max(tools).clamp((3.0 * TOOL.x).min(full), full);
+        ctx.animate_value_with_time(Id::unique("forma_phone_dock_width"), wanted.ceil(), 0.16).min(full)
+    };
     let mut start: Option<&'static str> = None;
     let mut choose: Option<usize> = None;
     let card = Container::navigation_card(&ctx, Id::unique("forma_phone_dock"), pos2(screen.center().x, screen.bottom() - gap), Align2::CENTER_BOTTOM, |ui| {
@@ -424,14 +438,21 @@ pub(crate) fn above_dock(ctx: &egui::Context, mut free: Rect) -> Rect {
     free
 }
 
+/// A tool's width in the dock: wide enough for its name's longest word, so the name wraps between
+/// words and never inside one.
+fn tool_width(ui: &egui::Ui, app: &SolveApp, command: &solidcraft_engine::CommandSpec) -> f32 {
+    let t = Tokens::get();
+    let font = egui::FontId::proportional(t.font_micro);
+    let word = command_label(app, command).split_whitespace().map(|word| ui.painter().layout_no_wrap(word.to_owned(), font.clone(), t.text).size().x).fold(0.0, f32::max);
+    (word + t.space_12).clamp(TOOL.x, TOOL.x * 1.5).ceil()
+}
+
 /// One tool in the dock: its icon over its name, on up to two lines.
 fn tool(ui: &mut egui::Ui, app: &SolveApp, command: &'static solidcraft_engine::CommandSpec) -> bool {
     let t = Tokens::get();
     let label = command_label(app, command);
-    // Wide enough for its longest word, so a name wraps between words and never inside one.
     let font = egui::FontId::proportional(t.font_micro);
-    let word = label.split_whitespace().map(|word| ui.painter().layout_no_wrap(word.to_owned(), font.clone(), t.text).size().x).fold(0.0, f32::max);
-    let (cell, response) = ui.allocate_exact_size(vec2((word + t.space_12).clamp(TOOL.x, TOOL.x * 1.5).ceil(), TOOL.y), Sense::click());
+    let (cell, response) = ui.allocate_exact_size(vec2(tool_width(ui, app, command), TOOL.y), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     solidcraft_ui_registry::publish_handle(&format!("phone:tool:{}", command.id), cell.center());
     if response.hovered() || response.is_pointer_button_down_on() {

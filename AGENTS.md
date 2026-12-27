@@ -29,7 +29,8 @@ own rules further down still apply to that code. Forma-specific facts first:
   `space_3`, `space_6`, `space_10` and `space_14` keep their names and hold the next step up, so
   use a `space_*` token, never a literal, for a new gap. Radii are 6 / 12 / 20 with pill
   controls; section captions are small tracked capitals; the selected ribbon tab is the solid
-  primary pill. The interface face is Hanken Grotesk (OFL): the identity's own faces (PP Neue
+  primary pill. The floating ribbon card and the phone's dock are as wide as what is in them
+  (`toolbar::hug` from the rows' own `natural` widths, eased), never stretched to the window. The interface face is Hanken Grotesk (OFL): the identity's own faces (PP Neue
   Montreal, Artea's PP Mori) are commercial and cannot ship in a public repository; the mark is
   the F in `crates/look`.
   The interface crate's build script replaces "SolidCraft" with "Forma" in every message catalog,
