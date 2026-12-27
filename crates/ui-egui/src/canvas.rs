@@ -1274,7 +1274,9 @@ fn drag_arrow_to(
     // How far along the arrow the press was short of its end: the drag keeps that gap.
     let grab = id.with("stem grab");
     if r.drag_started() {
-        let gap = on_stem.zip(r.interact_pointer_pos()).and_then(|(_, p)| along(proj, p, base, n)).map(|v| v - l);
+        // Forma: a finger lands anywhere on the tip's 44 points, so the tip keeps its gap as well:
+        // touching the arrow does not move it.
+        let gap = r.interact_pointer_pos().filter(|_| on_stem.is_some() || touch).and_then(|p| along(proj, p, base, n)).map(|v| v - l);
         ui.data_mut(|d| {
             if let Some(g) = gap.filter(|g| g.is_finite()) {
                 d.insert_temp(grab, g);
