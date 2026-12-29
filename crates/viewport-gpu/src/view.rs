@@ -1351,6 +1351,13 @@ impl AccessMap {
     }
 }
 
+/// Forma: the print check's uniform: draft's mode about +Z with its flag set, so the shader
+/// paints, in draft's negative colour, only the faces that look down more than `angle` degrees
+/// below level and stand above `floor` (mm along Z), and leaves the rest as they are.
+pub fn overhang_uniform(angle: f64, floor: f64) -> [f32; 8] {
+    [2.0, angle as f32, floor as f32, 1.0, 0.0, 0.0, 1.0, 0.0]
+}
+
 /// The shader's surface analysis uniform (see [`Frame::analysis`]) for `mode`; Accessibility
 /// reads its depth map's scale and size from `access`.
 pub fn analysis_uniform(mode: Option<solidcraft_viewport::AnalysisMode>, access: Option<&AccessMap>) -> [f32; 8] {

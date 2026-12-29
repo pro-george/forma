@@ -101,6 +101,20 @@ own rules further down still apply to that code. Forma-specific facts first:
   plays fingers for looking at gestures here. The control channel's `ui.phone {on}` forces it at any width, which is how to
   look at it here: run the app under an `Xvfb` screen of 390x844. Its test is the integration
   test `crates/ui-egui/tests/phone.rs`.
+- Printing first (`crates/ui-egui/src/print_check.rs`, `makes.rs`). The print check reads the
+  visible solid bodies as they stand (Z up, the lowest point as the plate) against the plate in
+  the preferences (`forma_plate`): fits, something flat on the plate, what looks down past 45°
+  above it. Its pill stands under the compass; open, its card says each in a sentence and the
+  shader paints what overhangs (`overhang_uniform`: draft's mode with its flag set, only while
+  no other analysis is on). It is a reading from the display mesh, never a model decision. The
+  makes are the start page's first section: a command script and its picture in
+  `crates/ui-egui/makes/` (render the picture from the script with `ui.render`, 480x300) and
+  the range of each control in `makes.rs`. A make's controls are its favourite parameters (the
+  comment is the label; a text parameter is a text field), so a make is an ordinary parametric
+  design and the Personalize card (`makes::show`: under the compass, or in the dock's place on
+  a phone) only changes parameters. A new make: favourite parameters, parts laid flat on Z=0
+  side by side as they print, every control's two ends building (`tests/forma_print.rs`
+  checks each). Control channel: `ui.print_check`, `ui.make`.
 - Forma's own standing rules: no prices anywhere in Forma; 3MF for Bambu Studio must carry per-part
   extruder slots (see `legacy-ts/packages/core/src/export/threemf.ts` for the proven layout); units
   are mm, Z up.

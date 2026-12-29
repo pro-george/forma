@@ -1,0 +1,23 @@
+{"commands": [
+ {"command": "parameters.change", "params": {"name": "Phone", "expression": "12 mm", "comment": "Phone thickness", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Angle", "expression": "65 deg", "comment": "Angle", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Width", "expression": "70 mm", "comment": "Width", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Rest", "expression": "90 mm", "comment": "Back height", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "T", "expression": "4 mm", "comment": "Thickness"}},
+ {"command": "parameters.change", "params": {"name": "Lip", "expression": "12 mm", "comment": "Front lip"}},
+ {"command": "sketch.create", "params": {"plane": "YZ", "name": "Profile"}},
+ {"command": "sketch.line", "params": {"closed": true, "points": [
+   [0, 0],
+   ["Phone + T + Rest * cos(Angle) + 24 mm", 0],
+   ["Phone + T + Rest * cos(Angle) + 24 mm", "T"],
+   ["Phone + T + T / sin(Angle)", "T"],
+   ["Phone + T + T / sin(Angle) + Rest * cos(Angle)", "T + Rest * sin(Angle)"],
+   ["Phone + T + Rest * cos(Angle)", "T + Rest * sin(Angle)"],
+   ["Phone + T", "T"],
+   ["T", "T"],
+   ["T", "Lip"],
+   [0, "Lip"]
+ ]}},
+ {"command": "sketch.finish", "params": {}},
+ {"command": "solid.extrude", "params": {"distance": "Width", "body_name": "Stand"}}
+]}

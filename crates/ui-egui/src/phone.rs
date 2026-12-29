@@ -360,12 +360,13 @@ fn command_label(app: &SolveApp, command: &solidcraft_engine::CommandSpec) -> St
     if named == key { app.tr_label(command.label).to_string() } else { named.to_string() }
 }
 
-/// The dock at the bottom of the view, in place of the ribbon. Hidden while a command's sheet
-/// or the items are up: they stand where it does.
+/// The dock at the bottom of the view, in place of the ribbon. Hidden while a command's sheet,
+/// the items or the Personalize card are up: they stand where it does.
 pub(crate) fn dock(app: &mut SolveApp, ui: &mut egui::Ui) {
     app.phone.dock = None;
     ui.ctx().data_mut(|d| d.remove::<Rect>(dock_id()));
-    if app.phone.items || app.dialog.is_some() || crate::render_workspace::active(app) {
+    // The Personalize card stands there too while a make is being personalized.
+    if app.phone.items || app.dialog.is_some() || crate::render_workspace::active(app) || crate::makes::personalizing(app) {
         return;
     }
     let t = Tokens::get();

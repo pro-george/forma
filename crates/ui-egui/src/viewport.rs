@@ -4173,6 +4173,12 @@ fn bounds_of(app: &SolveApp, items: impl Iterator<Item = Sel>) -> Option<solidcr
 /// The section as the shader's clip plane (normal, d), zero when there is none.
 /// The surface analysis for the shader (see `gpu::Frame::analysis`).
 fn analysis_uniform(app: &SolveApp) -> [f32; 8] {
+    // Forma: with no analysis on, the print check paints what overhangs.
+    if app.session.analysis.is_none()
+        && let Some(uniform) = crate::print_check::uniform(app)
+    {
+        return uniform;
+    }
     solidcraft_viewport_gpu::view::analysis_uniform(app.session.analysis.map(|a| a.mode()), crate::access::map(app).as_ref())
 }
 
@@ -6847,6 +6853,9 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     crate::sketch_dims::show(app, ui, &proj);
     crate::select_other::show(app, ui.ctx());
     crate::viewport_status::show(app, ui.ctx(), rect);
+    // Forma: the print check's pill and the Personalize card float over the view.
+    crate::print_check::show(app, ui.ctx(), rect);
+    crate::makes::show(app, ui.ctx(), rect);
     crate::viewport_status_fixture::show(app, ui.ctx(), rect);
     // The operations under way first, then the selection's measurement in the corner (clear of
     // them), then the notices and the agent chip above both, so the 3D mouse picture can keep
@@ -8398,7 +8407,7 @@ pub(crate) fn show_host_controls(app: &mut SolveApp, ui: &mut egui::Ui, rect: Re
     }
     // Forma: on a phone a command's sheet stands where the navigation bar floats, and its
     // value boxes just above it; fingers turn, carry and pinch the view meanwhile.
-    if !(app.phone.on && app.dialog.is_some()) {
+    if !(app.phone.on && (app.dialog.is_some() || crate::makes::personalizing(app))) {
         crate::navigation_bar_view::show(app, ui, rect);
     }
 }

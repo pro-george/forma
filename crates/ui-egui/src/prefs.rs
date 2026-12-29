@@ -1340,6 +1340,9 @@ preference_settings! {
     /// choice; one saved under look 1 on an Artea theme was on that look's default.
     /// `adopt_forma_look` moves such files to Forma's theme, once.
     forma_look: u32 = FORMA_LOOK;
+    /// Forma: the printer's plate the print check reads a design against: its two sides and the
+    /// height above it, mm.
+    forma_plate: [f64; 3] = [256.0, 256.0, 256.0];
     /// A picture behind the model in place of the view's background; empty for none.
     background_image: String = String::new(), PAGE_APPEARANCE;
     /// Theme used when the operating system is light; unknown ids resolve to Light.

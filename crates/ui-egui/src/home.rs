@@ -696,6 +696,8 @@ enum FileAction {
     ForgetRecent(usize),
     ShowInFolder(usize),
     Sample(usize),
+    /// Forma: the make at this index of [`crate::makes::makes`].
+    Make(usize),
 }
 
 /// File view replaces the workspace while keeping the open design and its history intact.
@@ -770,6 +772,8 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             want(&mut app.home, path);
         }
     }
+    // Forma: the makes' pictures, loaded on the first showing.
+    crate::makes::textures(app, ui.ctx());
     let page = start_page::Page {
         id: "home",
         name: app.tr("ui.start_page").into(),
@@ -786,13 +790,13 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
             Section::Recovery => app.tr_label("Recover").into(),
             Section::Export => app.tr("home.export").into(),
         },
-        hint: app
-            .tr(match app.home.section {
-                Section::Start => "home.start_hint",
-                Section::Recovery => "home.recovery_hint",
-                Section::Export => "home.export_hint",
-            })
-            .into(),
+        hint: match app.home.section {
+            // Forma: the start page leads with things to make.
+            Section::Start => app.tr_label("Pick something to make your own and print, or start a design from nothing."),
+            Section::Recovery => app.tr("home.recovery_hint"),
+            Section::Export => app.tr("home.export_hint"),
+        }
+        .into(),
         error: app.status.as_ref().filter(|(_, _, error)| *error).map(|(message, _, _)| message.as_str().into()),
         body: match app.home.section {
             Section::Start => start_page::Body::Start(Box::new(start_body(app))),
@@ -910,9 +914,23 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
             chosen: FileAction::Sample(index),
         })
         .collect();
+    // Forma: the page opens with the ready designs to personalize and print.
+    let makes = crate::makes::makes()
+        .iter()
+        .enumerate()
+        .map(|(index, make)| start_page::Sample {
+            title: app.tr_label(make.name).into(),
+            description: app.tr_label(make.about).into(),
+            icon: start_page::Icon::Kit("box"),
+            thumbnail: texture(app.makes.textures.get(index).and_then(Option::as_ref)),
+            chosen: FileAction::Make(index),
+        })
+        .collect();
     start_page::Start {
         banner,
-        actions_title: app.tr_label("New").into(),
+        makes_title: app.tr_label("Make it yours").into(),
+        makes,
+        actions_title: app.tr_label("Start from nothing").into(),
         actions: start_page::Tiles { grid: "home_new", tiles },
         recent_title: app.tr("home.recent").into(),
         recent_empty: app.tr("home.recent_empty").into(),
@@ -1182,6 +1200,9 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
             }
         }
         FileAction::Sample(index) => open_sample(app, index),
+        FileAction::Make(index) => {
+            crate::makes::open(app, index);
+        }
     }
 }
 

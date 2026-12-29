@@ -689,6 +689,14 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         "ui.home" => with(p, |q| ui_home(app, q)),
         // Forma: `ui.phone {on}`: the phone interface on or off whatever the window's width; `null` follows the width again.
         "ui.phone" => ok(crate::phone::force(app, p.get("on").and_then(Value::as_bool))),
+        // Forma: `ui.print_check {open?, plate?: [x, y, z]}`: how the design stands for printing.
+        "ui.print_check" => {
+            let plate = p.get("plate").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<_>>());
+            let plate = plate.and_then(|a| <[f64; 3]>::try_from(a).ok());
+            ok(crate::print_check::control(app, p.get("open").and_then(Value::as_bool), plate))
+        }
+        // Forma: `ui.make {open?: id or index, set?: {control: value}, card?: bool}`: the ready designs and the Personalize card.
+        "ui.make" => wrap(crate::makes::control_channel(app, &p)),
         "ui.set" => ui_set(app, p),
         "ui.view" => with(p, |q| ui_view(app, q)),
         "ui.camera" => wrap(camera(app, p)),

@@ -68,6 +68,10 @@ pub enum Body<'a, A> {
 /// samples.
 pub struct Start<'a, A> {
     pub banner: Option<Banner<'a, A>>,
+    /// Ready designs to make one's own, before everything else on the page: drawn as the
+    /// samples are, and left out when there are none.
+    pub makes_title: Label<'a>,
+    pub makes: Vec<Sample<'a, A>>,
     pub actions_title: Label<'a>,
     pub actions: Tiles<'a, A>,
     pub recent_title: Label<'a>,
@@ -264,7 +268,7 @@ fn tile_grid<A>(ui: &mut egui::Ui, tiles: Tiles<'_, A>, chosen: &mut Option<A>) 
 
 fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &mut Option<A>) {
     let t = Tokens::get();
-    let Start { banner, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
+    let Start { banner, makes_title, makes, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
     if let Some(banner) = banner {
         let banner_id = format!("{id}:recovery");
         let message = RecoveryMessage {
@@ -286,6 +290,10 @@ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &m
                 *chosen = Some(discard_chosen);
             }
         }
+        ui.add_space(t.file_section_gap);
+    }
+    if !makes.is_empty() {
+        FileView::section(ui, &makes_title, t.space_12, |ui| sample_cards(ui, &format!("{id}:make"), makes, true, chosen));
         ui.add_space(t.file_section_gap);
     }
     FileView::section(ui, &actions_title, t.space_12, |ui| tile_grid(ui, actions, chosen));
@@ -342,22 +350,23 @@ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &m
         });
     });
     ui.add_space(t.file_section_gap);
-    FileView::section(ui, &samples_title, t.space_10, |ui| {
-        let (shown, picks): (Vec<_>, Vec<_>) =
-            samples.into_iter().map(|sample| ((sample.title, sample.description, sample.icon, sample.thumbnail), sample.chosen)).unzip();
-        let cards: Vec<_> = shown
-            .iter()
-            .map(|(title, description, icon, thumbnail)| crate::SampleCard { title, description, icon: *icon, thumbnail: *thumbnail })
-            .collect();
-        let sample_id = format!("{id}:sample");
-        let responses = FileView::sample_grid(ui, &sample_id, &cards);
-        for ((index, response), pick) in responses.into_iter().enumerate().zip(picks) {
-            publish(&format!("{sample_id}:{index}"), &response);
-            if response.clicked() {
-                *chosen = Some(pick);
-            }
+    FileView::section(ui, &samples_title, t.space_10, |ui| sample_cards(ui, &format!("{id}:sample"), samples, false, chosen));
+}
+
+/// A grid of picture cards (the makes, their pictures filling the cards; the samples), each
+/// published as `<grid>:<index>`.
+fn sample_cards<A>(ui: &mut egui::Ui, grid: &str, samples: Vec<Sample<'_, A>>, cover: bool, chosen: &mut Option<A>) {
+    let (shown, picks): (Vec<_>, Vec<_>) =
+        samples.into_iter().map(|sample| ((sample.title, sample.description, sample.icon, sample.thumbnail), sample.chosen)).unzip();
+    let cards: Vec<_> =
+        shown.iter().map(|(title, description, icon, thumbnail)| crate::SampleCard { title, description, icon: *icon, thumbnail: *thumbnail, cover }).collect();
+    let responses = FileView::sample_grid(ui, grid, &cards);
+    for ((index, response), pick) in responses.into_iter().enumerate().zip(picks) {
+        publish(&format!("{grid}:{index}"), &response);
+        if response.clicked() {
+            *chosen = Some(pick);
         }
-    });
+    }
 }
 
 fn review_list<A>(ui: &mut egui::Ui, id: &str, reviews: Reviews<'_, A>, chosen: &mut Option<A>) {
@@ -435,6 +444,8 @@ mod tests {
             error: None,
             body: Body::Start(Box::new(Start {
                 banner: None,
+                makes_title: "Make".into(),
+                makes: Vec::new(),
                 actions_title: "New".into(),
                 actions: Tiles {
                     grid: "start_new",

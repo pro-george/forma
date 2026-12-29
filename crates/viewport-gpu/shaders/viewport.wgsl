@@ -394,7 +394,12 @@ fn solid(i: TOut, front: bool) -> vec4<f32> {
         return out_color(vec4<f32>(select(base, base * 0.6, h < 0.22), 1.0));
     }
     if (u.ana.x > 0.5 && length(i.n) > 0.5) {
-        return analysis(i, k);
+        // Forma: the print check (draft's mode with `ana.w` set) paints only what overhangs,
+        // above the floor `ana.z` along the pull; every other face keeps its own shading.
+        let whole = u.ana.w < 0.5 || u.ana.x < 1.5 || u.ana.x > 2.5;
+        if (whole || overhangs(i)) {
+            return analysis(i, k);
+        }
     }
     let c = lit(i, occlusion(i));
     // Silhouettes (styles with edges): where a curved surface turns away from the eye, a line
@@ -649,6 +654,14 @@ fn analysis(i: TOut, k: f32) -> vec4<f32> {
     // Curvature from how fast the normal turns across the pixel.
     let t = clamp(k * u.ana.y, 0.0, 1.0);
     return out_color(vec4<f32>(ramp(t) * lit, 1.0));
+}
+
+/// Forma: whether this point of a face looks down past the print check's angle (`ana.y`, in
+/// degrees below level) and stands above the plate (`ana.z` along the pull).
+fn overhangs(i: TOut) -> bool {
+    let up = normalize(u.pull.xyz);
+    let a = degrees(asin(clamp(dot(normalize(i.n), up), -1.0, 1.0)));
+    return a <= -u.ana.y && dot(i.wp, up) > u.ana.z;
 }
 
 /// The curvature colours' ramp at `t` (0 to 1): flat, through the middle colour, to tight.

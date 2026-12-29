@@ -89,6 +89,8 @@ fn occluding_rects(app: &SolveApp, fitting: bool, input: bool, include_confirm: 
     rects.extend(app.shell.workspace_panels.iter().filter(|(id, _)| !fitting || **id != "render:selection").map(|(_, rect)| *rect));
     rects.extend(app.shell.cards.iter().copied());
     rects.extend(app.viewport.palette_rect);
+    // Forma: the Personalize card and the print check's pill cover the view as a panel does.
+    rects.extend(crate::makes::covering(app, fitting));
     // Persistent feature windows come from the host's window ledger. This cache also
     // receives transient warnings, so include it only when checking input shields.
     if !fitting {

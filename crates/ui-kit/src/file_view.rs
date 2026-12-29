@@ -63,6 +63,9 @@ pub struct SampleCard<'a> {
     pub description: &'a str,
     pub icon: Icon<'a>,
     pub thumbnail: Option<(TextureId, Vec2)>,
+    /// The thumbnail is a picture made for the card: it fills the card's width, as tall as its
+    /// own proportions make it, cut to the card's corners. A small preview sits whole in a band.
+    pub cover: bool,
 }
 
 /// Shared start-page surfaces. Every allocation is bounded by the caller's width.
@@ -486,6 +489,19 @@ fn thumbnail(ui: &Ui, rect: Rect, texture: Option<(TextureId, Vec2)>) {
     }
 }
 
+/// A picture filling `rect`: the middle of it that has the rectangle's proportions, cut to the
+/// card's corners.
+fn cover(ui: &Ui, rect: Rect, texture: Option<(TextureId, Vec2)>) {
+    let t = Tokens::get();
+    ui.painter().rect(rect, t.radius_md, t.file_surface, t.tertiary_border(t.file_border), egui::StrokeKind::Inside);
+    if let Some((texture, size)) = texture.filter(|(_, size)| size.is_finite() && size.x > 0.0 && size.y > 0.0 && rect.is_positive()) {
+        let (wanted, own) = (rect.width() / rect.height(), size.x / size.y);
+        let (w, h) = if own > wanted { (wanted / own, 1.0) } else { (1.0, own / wanted) };
+        let uv = Rect::from_center_size(pos2(0.5, 0.5), vec2(w, h));
+        ui.painter().add(egui::epaint::RectShape::filled(rect, t.radius_md, t.file_image_tint).with_texture(texture, uv));
+    }
+}
+
 fn recovery_panel(
     ui: &mut Ui,
     id: &str,
@@ -579,7 +595,17 @@ fn sample_height(ui: &Ui, width: f32, sample: &SampleCard<'_>) -> f32 {
     let inner_width = (dimension(width) - t.space_10 * 2.0).max(0.0);
     let title = ui.painter().layout(sample.title.to_owned(), crate::type_face::semibold(t.font_button), t.form_ink, inner_width);
     let description = ui.painter().layout(sample.description.to_owned(), FontId::proportional(t.font_body), t.file_dim, inner_width);
-    t.file_sample_image_height + t.space_10 * 2.0 + t.space_8 * 2.0 + title.size().y + description.size().y
+    image_height(inner_width, sample) + t.space_10 * 2.0 + t.space_8 * 2.0 + title.size().y + description.size().y
+}
+
+/// How tall a card's picture is: the previews' band, or a cover picture's own proportions
+/// across the card (no taller than two bands and a half).
+fn image_height(inner_width: f32, sample: &SampleCard<'_>) -> f32 {
+    let t = Tokens::get();
+    match sample.thumbnail.filter(|(_, size)| sample.cover && size.x > 0.0 && size.y > 0.0 && size.is_finite()) {
+        Some((_, size)) => (inner_width * size.y / size.x).clamp(t.file_sample_image_height, t.file_sample_image_height * 2.5).round(),
+        None => t.file_sample_image_height,
+    }
 }
 
 fn sample_card_with_height(ui: &mut Ui, id: &str, width: f32, sample: &SampleCard<'_>, min_height: f32) -> Response {
@@ -591,8 +617,12 @@ fn sample_card_with_height(ui: &mut Ui, id: &str, width: f32, sample: &SampleCar
     let (rect, response) = allocate(ui, id, width, height, sample.title);
     card(ui, rect, &response, false);
     let inner = rect.shrink(t.space_10);
-    let image = Rect::from_min_size(inner.min, vec2(inner.width(), t.file_sample_image_height));
-    thumbnail(ui, image, sample.thumbnail);
+    let image = Rect::from_min_size(inner.min, vec2(inner.width(), image_height(inner_width, sample)));
+    if sample.cover {
+        cover(ui, image, sample.thumbnail);
+    } else {
+        thumbnail(ui, image, sample.thumbnail);
+    }
     if sample.thumbnail.is_none() {
         sample.icon.paint(ui.painter(), Rect::from_center_size(image.center(), Vec2::splat(t.file_tile_icon.min(image.width()))), 1.0);
     }

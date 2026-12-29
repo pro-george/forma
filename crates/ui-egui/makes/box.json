@@ -1,0 +1,22 @@
+{"commands": [
+ {"command": "parameters.change", "params": {"name": "Width", "expression": "80 mm", "comment": "Width", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Depth", "expression": "60 mm", "comment": "Depth", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Height", "expression": "40 mm", "comment": "Height", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Wall", "expression": "2 mm", "comment": "Wall", "favorite": true}},
+ {"command": "parameters.change", "params": {"name": "Corner", "expression": "8 mm", "comment": "Corner radius"}},
+ {"command": "parameters.change", "params": {"name": "Fit", "expression": "0.25 mm", "comment": "Gap between lid and box"}},
+ {"command": "sketch.create", "params": {"plane": "XY", "name": "Box"}},
+ {"command": "sketch.rectangle.rounded", "params": {"p0": [0, 0], "p1": ["Width", "Depth"], "radius": "Corner"}},
+ {"command": "sketch.finish", "params": {}},
+ {"command": "solid.extrude", "params": {"distance": "Height", "body_name": "Box"}},
+ {"command": "solid.shell", "params": {"faces": [[40, 30, 40]], "thickness": "Wall", "body": "Box"}},
+ {"command": "sketch.create", "params": {"plane": "XY", "name": "Lid"}},
+ {"command": "sketch.rectangle.rounded", "params": {"p0": ["Width + 12 mm", 0], "p1": ["Width * 2 + 12 mm", "Depth"], "radius": "Corner"}},
+ {"command": "sketch.finish", "params": {}},
+ {"command": "solid.extrude", "params": {"distance": "Wall", "operation": "new_body", "body_name": "Lid"}},
+ {"command": "sketch.create", "params": {"plane": "XY", "offset": "Wall", "name": "Lid lip"}},
+ {"command": "sketch.rectangle.rounded", "params": {"p0": ["Width + 12 mm + Wall + Fit", "Wall + Fit"], "p1": ["Width * 2 + 12 mm - Wall - Fit", "Depth - Wall - Fit"], "radius": "Corner - Wall - Fit"}},
+ {"command": "sketch.rectangle.rounded", "params": {"p0": ["Width + 12 mm + Wall * 2 + Fit", "Wall * 2 + Fit"], "p1": ["Width * 2 + 12 mm - Wall * 2 - Fit", "Depth - Wall * 2 - Fit"], "radius": "Corner - Wall * 2 - Fit"}},
+ {"command": "sketch.finish", "params": {}},
+ {"command": "solid.extrude", "params": {"distance": "4 mm", "operation": "join", "targets": ["Lid"], "name": "Lip"}}
+]}

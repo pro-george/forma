@@ -1,0 +1,124 @@
+{
+ "commands": [
+  {
+   "command": "parameters.change",
+   "params": {
+    "name": "Name",
+    "expression": "ARTEA",
+    "unit": "text",
+    "comment": "Text",
+    "favorite": true
+   }
+  },
+  {
+   "command": "parameters.change",
+   "params": {
+    "name": "Length",
+    "expression": "74 mm",
+    "comment": "Length",
+    "favorite": true
+   }
+  },
+  {
+   "command": "parameters.change",
+   "params": {
+    "name": "Height",
+    "expression": "22 mm",
+    "comment": "Height",
+    "favorite": true
+   }
+  },
+  {
+   "command": "parameters.change",
+   "params": {
+    "name": "Thickness",
+    "expression": "3 mm",
+    "comment": "Thickness",
+    "favorite": true
+   }
+  },
+  {
+   "command": "parameters.change",
+   "params": {
+    "name": "Relief",
+    "expression": "1.2 mm",
+    "comment": "Letters' height"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "Tag"
+   }
+  },
+  {
+   "command": "sketch.rectangle.rounded",
+   "params": {
+    "p0": [
+     0,
+     "-Height / 2"
+    ],
+    "p1": [
+     "Length",
+     "Height / 2"
+    ],
+    "radius": "Height * 0.3"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     "Height / 2",
+     0
+    ],
+    "diameter": "Height * 0.3"
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "Thickness",
+    "body_name": "Tag"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "offset": "Thickness",
+    "name": "Letters"
+   }
+  },
+  {
+   "command": "sketch.text",
+   "params": {
+    "text_expression": "Name",
+    "at": [
+     "Length / 2 + Height * 0.25",
+     0
+    ],
+    "height": "Height * 0.4",
+    "align": "center",
+    "vertical_align": "middle"
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "Relief",
+    "operation": "join",
+    "name": "Letters"
+   }
+  }
+ ]
+}

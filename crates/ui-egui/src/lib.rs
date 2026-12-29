@@ -213,6 +213,7 @@ pub(crate) mod edge_detail;
 mod file_load_ui_tests;
 #[cfg(test)]
 mod fillet_spline_handle_tests;
+pub mod makes;
 pub mod mouse_gesture;
 use solidcraft_ui_kit::nav_bar;
 pub(crate) mod navigation;
@@ -634,6 +635,10 @@ pub struct SolveApp {
     pub(crate) shell: shell::State,
     /// Forma: the phone interface (`phone`).
     pub(crate) phone: phone::State,
+    /// Forma: the print check's pill and card.
+    pub(crate) print_check: print_check::State,
+    /// Forma: the makes and the Personalize card.
+    pub(crate) makes: makes::State,
     pub cam: Camera,
     /// A view change in progress (axis view, Home, Fit); any mouse navigation cancels it.
     pub cam_anim: Option<CameraAnim>,
@@ -999,6 +1004,8 @@ impl SolveApp {
             ui: UiState::default(),
             shell: Default::default(),
             phone: Default::default(),
+            print_check: Default::default(),
+            makes: Default::default(),
             cam: Camera::default(),
             cam_anim: None,
             view_gizmo: view_gizmo::State::default(),
@@ -4201,6 +4208,7 @@ pub fn now_ms() -> f64 {
 
 #[cfg(test)]
 mod picker_test_support;
+pub mod print_check;
 #[cfg(test)]
 mod test_support;
 
