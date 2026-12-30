@@ -751,6 +751,7 @@ fn services(cc: &eframe::CreationContext<'_>, folder: &DialogFolder) -> Services
         restore_file: None,
         download_design: None,
         easyprint_upload: Some(std::sync::Arc::new(easyprint_upload)),
+        assistant_post: Some(std::sync::Arc::new(assistant_post)),
         browser_files: None,
         agent_http: Some(std::sync::Arc::new(agent_http)),
         secrets: Some(std::sync::Arc::new(Keychain("SolidCraft agent chat"))),
@@ -847,6 +848,22 @@ fn agent_http(r: &solidcraft_ui_egui::agent_chat::backend::HttpRequest) -> Resul
     let status = response.status().as_u16();
     let body = response.body_mut().with_config().limit(16 << 20).read_to_vec().map_err(|e| e.to_string())?;
     Ok((status, body))
+}
+
+/// Forma: the assistant's request to Forma's proxy, on a thread of its own, answered on `done`.
+/// The proxy answers Forma's pages only, so the request says it comes from Forma's own.
+fn assistant_post(url: &str, body: Vec<u8>, done: std::sync::mpsc::Sender<solidcraft_ui_egui::assistant::Reply>) {
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        let request = solidcraft_ui_egui::agent_chat::backend::HttpRequest {
+            method: "POST",
+            url,
+            headers: vec![("Content-Type".into(), "application/json".into()), ("Origin".into(), "https://studio.artea.ro".into())],
+            body: Some(body),
+            timeout_s: 120,
+        };
+        let _ = done.send(agent_http(&request));
+    });
 }
 
 /// Open with EasyPrint: upload the model to Printables' import endpoint on a worker and answer on

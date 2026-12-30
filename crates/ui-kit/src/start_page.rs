@@ -66,8 +66,20 @@ pub enum Body<'a, A> {
 
 /// The start section: an optional recovery banner, the action tiles, the recent files and the
 /// samples.
+/// A box to say what one wants in, with its button: the page's first thing when it has one.
+pub struct Prompt<'a, A> {
+    pub title: Label<'a>,
+    pub hint: Label<'a>,
+    pub button: Label<'a>,
+    /// What is being typed; the host keeps it between frames.
+    pub text: &'a mut String,
+    /// Chosen by the button or Enter, once something is typed.
+    pub chosen: A,
+}
+
 pub struct Start<'a, A> {
     pub banner: Option<Banner<'a, A>>,
+    pub prompt: Option<Prompt<'a, A>>,
     /// Ready designs to make one's own, before everything else on the page: drawn as the
     /// samples are, and left out when there are none.
     pub makes_title: Label<'a>,
@@ -268,7 +280,7 @@ fn tile_grid<A>(ui: &mut egui::Ui, tiles: Tiles<'_, A>, chosen: &mut Option<A>) 
 
 fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &mut Option<A>) {
     let t = Tokens::get();
-    let Start { banner, makes_title, makes, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
+    let Start { banner, prompt, makes_title, makes, actions_title, actions, recent_title, recent_empty, recent, samples_title, samples } = start;
     if let Some(banner) = banner {
         let banner_id = format!("{id}:recovery");
         let message = RecoveryMessage {
@@ -290,6 +302,30 @@ fn start_content<A>(ui: &mut egui::Ui, id: &str, start: Start<'_, A>, chosen: &m
                 *chosen = Some(discard_chosen);
             }
         }
+        ui.add_space(t.file_section_gap);
+    }
+    if let Some(Prompt { title, hint, button, text, chosen: asked }) = prompt {
+        FileView::section(ui, &title, t.space_12, |ui| {
+            let whole = ui.available_width().min(720.0);
+            let height = ui.spacing().interact_size.y;
+            // Room for the button: its words and the pill around them.
+            let words = ui.painter().layout_no_wrap(solidcraft_ui_text::tr_label(&button).to_owned(), egui::FontId::proportional(t.font_label), t.text);
+            let press = words.size().x + t.space_16 * 2.0;
+            ui.horizontal(|ui| {
+                let field = (whole - press - t.space_8).max(120.0);
+                let typed = ui.allocate_ui(egui::vec2(field, height), |ui| {
+                    ui.set_width(field);
+                    crate::text_field(ui, text, &hint).0
+                });
+                publish(&format!("{id}:prompt"), &typed.response);
+                ui.add_space(t.space_8);
+                let pressed = crate::primary_button(ui, &button);
+                publish(&format!("{id}:prompt:send"), &pressed);
+                if (pressed.clicked() || typed.inner) && !text.trim().is_empty() {
+                    *chosen = Some(asked);
+                }
+            });
+        });
         ui.add_space(t.file_section_gap);
     }
     if !makes.is_empty() {
@@ -444,6 +480,7 @@ mod tests {
             error: None,
             body: Body::Start(Box::new(Start {
                 banner: None,
+                prompt: None,
                 makes_title: "Make".into(),
                 makes: Vec::new(),
                 actions_title: "New".into(),

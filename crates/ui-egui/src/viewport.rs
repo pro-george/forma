@@ -6856,6 +6856,7 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     // Forma: the print check's pill and the Personalize card float over the view.
     crate::print_check::show(app, ui.ctx(), rect);
     crate::makes::show(app, ui.ctx(), rect);
+    crate::assistant::show(app, ui.ctx(), rect);
     crate::viewport_status_fixture::show(app, ui.ctx(), rect);
     // The operations under way first, then the selection's measurement in the corner (clear of
     // them), then the notices and the agent chip above both, so the 3D mouse picture can keep

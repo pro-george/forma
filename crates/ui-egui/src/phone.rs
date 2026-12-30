@@ -206,6 +206,13 @@ pub(crate) fn top_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
         if bar_button(ui, slot(x), "undo", app.tr("ui.undo"), design && !app.session.undo.is_empty(), false) {
             pressed = Some("undo");
         }
+        // The assistant's chat opens from the bar: it stands under it, clear of the keyboard.
+        if crate::assistant::available(app) {
+            x -= TARGET;
+            if bar_button(ui, slot(x), "assistant", app.tr_label("Ask Forma"), design, app.assistant.open) {
+                pressed = Some("assistant");
+            }
+        }
         // The design's name between the two ends, cut short when it has no room.
         let title = Rect::from_min_max(pos2(left + half + t.space_4, r.top()), pos2(x - half - t.space_4, r.bottom()));
         if design && title.width() > t.space_24 {
@@ -223,6 +230,10 @@ pub(crate) fn top_bar(app: &mut SolveApp, ui: &mut egui::Ui) {
         Some("menu") => app.phone.menu = !app.phone.menu,
         Some("items") => app.phone.items = !app.phone.items,
         Some("undo") => crate::toolbar::FileAction::Undo.run(app),
+        Some("assistant") => {
+            app.assistant.open = !app.assistant.open;
+            app.phone.items = false;
+        }
         Some("redo") => crate::toolbar::FileAction::Redo.run(app),
         _ => {}
     }

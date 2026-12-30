@@ -403,9 +403,12 @@ pub(crate) fn write_print_file(app: &SolveApp, path: &str) -> Result<usize, Stri
 }
 
 /// What of Forma's floating cards covers the view: the Personalize card always, the print
-/// check's pill and card for the pointer only (a pill is nothing to frame a design around).
+/// check's pill and card and the assistant's chat for the pointer only (a pill is nothing to
+/// frame a design around, and the chat comes and goes).
 pub(crate) fn covering(app: &SolveApp, fitting: bool) -> impl Iterator<Item = Rect> {
-    app.makes.rect.into_iter().chain(app.print_check.rect.filter(|_| !fitting))
+    // On a phone the chat takes the top third of the view: a design is framed under it.
+    let chat = app.assistant.rect.filter(|_| !fitting || (app.phone.on && app.assistant.open));
+    app.makes.rect.into_iter().chain(app.print_check.rect.filter(|_| !fitting)).chain(chat)
 }
 
 fn print_button(ui: &mut egui::Ui) -> bool {

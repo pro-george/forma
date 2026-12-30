@@ -115,6 +115,22 @@ own rules further down still apply to that code. Forma-specific facts first:
   a phone) only changes parameters. A new make: favourite parameters, parts laid flat on Z=0
   side by side as they print, every control's two ends building (`tests/forma_print.rs`
   checks each). Control channel: `ui.print_check`, `ui.make`.
+- The assistant (`crates/ui-egui/src/assistant.rs`): a person says what they want and a model
+  hosted by Groq builds it through Forma's commands, in the browser and on the phone too. The
+  conversation goes to Forma's proxy (`deploy/assistant-proxy/worker.js`, a Cloudflare Worker
+  that holds the Groq key, chooses the model and answers Forma's pages only); its address is
+  `ASSISTANT_URL`, and nothing of the assistant shows while that is empty. No key is ever in
+  this repository or in the app. What the model knows of Forma is the guide sent with every
+  request (`crates/ui-egui/assistant/guide.md`): keep it short, and put nothing in it that was
+  not run (its JSON examples are scripts; `tests/forma_assistant.rs` and the mock in the
+  session notes run them). Its tools are `run` (commands in order through
+  `control::execute`, each past `agent_chat::gate` and the `offered` list: the design only,
+  never files, preferences or the interface), `look`, `find` and `describe`; every `run`
+  answer ends with the design as it stands and its print check. One message is one undo step.
+  The host sends the request (`Services::assistant_post`: a thread on the desktop, `fetch` in
+  the browser). The chat is a card in the view's lower right corner, a sheet under the top bar
+  on a phone (clear of the keyboard), and a box on the start page that opens a new design.
+  Control channel: `ui.assistant`.
 - Forma's own standing rules: no prices anywhere in Forma; 3MF for Bambu Studio must carry per-part
   extruder slots (see `legacy-ts/packages/core/src/export/threemf.ts` for the proven layout); units
   are mm, Z up.

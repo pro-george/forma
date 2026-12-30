@@ -698,6 +698,8 @@ enum FileAction {
     Sample(usize),
     /// Forma: the make at this index of [`crate::makes::makes`].
     Make(usize),
+    /// Forma: give what is typed in the start page's box to the assistant, in a new design.
+    Ask,
 }
 
 /// File view replaces the workspace while keeping the open design and its history intact.
@@ -774,6 +776,9 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
     }
     // Forma: the makes' pictures, loaded on the first showing.
     crate::makes::textures(app, ui.ctx());
+    // Forma: what is typed in the assistant's box is edited while the page borrows the app.
+    let mut asked = std::mem::take(&mut app.assistant.home_draft);
+    let prompt = crate::assistant::available(app).then_some(&mut asked);
     let page = start_page::Page {
         id: "home",
         name: app.tr("ui.start_page").into(),
@@ -799,12 +804,14 @@ pub fn show(app: &mut SolveApp, ui: &mut egui::Ui) {
         .into(),
         error: app.status.as_ref().filter(|(_, _, error)| *error).map(|(message, _, _)| message.as_str().into()),
         body: match app.home.section {
-            Section::Start => start_page::Body::Start(Box::new(start_body(app))),
+            Section::Start => start_page::Body::Start(Box::new(start_body(app, prompt))),
             Section::Recovery => start_page::Body::Reviews(recovery_body(app)),
             Section::Export => start_page::Body::Tiles(export_tiles(app)),
         },
     };
-    if let Some(action) = start_page::show(ui, page) {
+    let chosen = start_page::show(ui, page);
+    app.assistant.home_draft = asked;
+    if let Some(action) = chosen {
         dispatch(app, ui.ctx(), action);
     }
 }
@@ -866,7 +873,7 @@ fn rail(app: &SolveApp) -> Vec<start_page::RailItem<'_, FileAction>> {
     rail
 }
 
-fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
+fn start_body<'a>(app: &'a SolveApp, prompt: Option<&'a mut String>) -> start_page::Start<'a, FileAction> {
     let banner = app.recoverable.first().map(|entry| {
         let filename = entry
             .path
@@ -928,6 +935,14 @@ fn start_body(app: &SolveApp) -> start_page::Start<'_, FileAction> {
         .collect();
     start_page::Start {
         banner,
+        // Forma: say it, and the assistant builds it in a new design.
+        prompt: prompt.map(|text| start_page::Prompt {
+            title: app.tr_label("Describe it").into(),
+            hint: app.tr_label("A hook for a 20 mm shelf, a box for 6 AA batteries…").into(),
+            button: app.tr_label("Make it").into(),
+            text,
+            chosen: FileAction::Ask,
+        }),
         makes_title: app.tr_label("Make it yours").into(),
         makes,
         actions_title: app.tr_label("Start from nothing").into(),
@@ -1202,6 +1217,12 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, action: FileAction) {
         FileAction::Sample(index) => open_sample(app, index),
         FileAction::Make(index) => {
             crate::makes::open(app, index);
+        }
+        FileAction::Ask => {
+            let asked = std::mem::take(&mut app.assistant.home_draft);
+            crate::documents::new_design(app);
+            app.home.open = false;
+            crate::assistant::send(app, &asked);
         }
     }
 }

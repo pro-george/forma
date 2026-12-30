@@ -200,9 +200,9 @@ pub(crate) fn uniform(app: &SolveApp) -> Option<[f32; 8]> {
 /// The pill under the compass and, open, its card.
 pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context, rect: Rect) {
     app.print_check.rect = None;
-    // On a phone a command's sheet and the item lists have the view; the Personalize card
-    // carries the check itself.
-    let covered = (app.phone.on && (app.dialog.is_some() || app.phone.items)) || crate::makes::personalizing(app);
+    // On a phone a command's sheet, the item lists and the assistant's chat have the view; the
+    // Personalize card carries the check itself.
+    let covered = (app.phone.on && (app.dialog.is_some() || app.phone.items)) || crate::makes::personalizing(app) || crate::assistant::over_the_top(app);
     if !present(app) || covered {
         return;
     }
@@ -247,7 +247,9 @@ pub(crate) fn card(ctx: &egui::Context, id: &'static str, anchor: egui::Pos2, pi
     let t = Tokens::get();
     let shown = crate::ui_kit::Container::navigation_card(ctx, egui::Id::unique(id), anchor, pivot, |ui| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        ui.horizontal_top(|ui| {
+        // The card's ground is see-through, for the compass; words over a model need a solid one.
+        let ground = ui.painter().add(egui::Shape::Noop);
+        let inner = ui.horizontal_top(|ui| {
             ui.add_space(t.space_8);
             ui.vertical(|ui| {
                 ui.add_space(t.space_4);
@@ -259,6 +261,7 @@ pub(crate) fn card(ctx: &egui::Context, id: &'static str, anchor: egui::Pos2, pi
             });
             ui.add_space(t.space_8);
         });
+        ui.painter().set(ground, egui::epaint::RectShape::filled(inner.response.rect.expand(1.0), t.radius_md, t.overlay.to_opaque()));
     });
     shown.response.rect
 }

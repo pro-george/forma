@@ -13,6 +13,7 @@ pub mod access;
 pub mod agent_chat;
 pub mod agent_cursor;
 pub mod ai_connect;
+pub mod assistant;
 pub use solidcraft_ui_kit::app_bar;
 pub use solidcraft_ui_kit::blur;
 pub mod bom_panel;
@@ -558,6 +559,9 @@ pub struct Services {
     /// Upload a model to EasyPrint (Printables' slicer in the browser) and answer with the address
     /// to open (`easyprint_ui`); None: this host can't, and the menu doesn't offer it.
     pub easyprint_upload: Option<easyprint_ui::Upload>,
+    /// Forma: send the assistant's conversation to Forma's proxy and answer later (`assistant`);
+    /// None: this host has no assistant.
+    pub assistant_post: Option<assistant::Post>,
     /// HTTP to the ticket server, for problem reports and My tickets (`tickets`); None: reports
     /// open a GitHub draft instead.
     pub tickets_http: Option<tickets::Http>,
@@ -639,6 +643,8 @@ pub struct SolveApp {
     pub(crate) print_check: print_check::State,
     /// Forma: the makes and the Personalize card.
     pub(crate) makes: makes::State,
+    /// Forma: the assistant's chat.
+    pub(crate) assistant: assistant::State,
     pub cam: Camera,
     /// A view change in progress (axis view, Home, Fit); any mouse navigation cancels it.
     pub cam_anim: Option<CameraAnim>,
@@ -1006,6 +1012,7 @@ impl SolveApp {
             phone: Default::default(),
             print_check: Default::default(),
             makes: Default::default(),
+            assistant: Default::default(),
             cam: Camera::default(),
             cam_anim: None,
             view_gizmo: view_gizmo::State::default(),

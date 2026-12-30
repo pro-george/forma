@@ -168,7 +168,7 @@ fn ui_state(app: &SolveApp) -> Value {
 
 /// Run one command as `engine.execute` does: through `app.run`, then the first-body fit and the
 /// camera the command asked for.
-fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String> {
+pub(crate) fn execute(app: &mut SolveApp, id: &str, params: Value) -> Result<Value, String> {
     if solidcraft_engine::panels::commands::is_command(id) {
         // No first-body meshing, camera-follow or fit tail for application layout.
         return app.run(id, params);
@@ -697,6 +697,8 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value) ->
         }
         // Forma: `ui.make {open?: id or index, set?: {control: value}, card?: bool}`: the ready designs and the Personalize card.
         "ui.make" => wrap(crate::makes::control_channel(app, &p)),
+        // Forma: `ui.assistant {url?, open?, say?, new?, stop?}`: the assistant's chat as the person sees it.
+        "ui.assistant" => ok(crate::assistant::control(app, &p)),
         "ui.set" => ui_set(app, p),
         "ui.view" => with(p, |q| ui_view(app, q)),
         "ui.camera" => wrap(camera(app, p)),

@@ -9,6 +9,8 @@
 
 #[cfg(target_arch = "wasm32")]
 mod api;
+#[cfg(target_arch = "wasm32")]
+mod assistant;
 #[cfg(any(target_arch = "wasm32", test))]
 mod channel;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -1352,6 +1354,7 @@ mod web {
                             restore_file: Some(Box::new(move |path: &str| disk::restore(&restorer, path, None))),
                             download_design: Some(Box::new(files::download)),
                             easyprint_upload: Some(std::sync::Arc::new(crate::easyprint::upload)),
+                            assistant_post: Some(std::sync::Arc::new(crate::assistant::post)),
                             browser_files: Some(Box::new(move || shown.panel.set(true))),
                             install_app: Some(crate::install::service(&cc.egui_ctx)),
                             ..Default::default()
