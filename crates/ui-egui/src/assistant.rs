@@ -26,8 +26,9 @@ use solidcraft_theme::Tokens;
 
 use crate::SolveApp;
 
-/// The proxy's address (`https://….workers.dev`, no slash at the end). Empty: no assistant.
-pub const ASSISTANT_URL: &str = "";
+/// The proxy's address, with no slash at the end: Forma posts to it plus `/chat`. It is the PHP
+/// proxy on Pro Creative's hosting (`deploy/assistant-proxy/cpanel`). Empty: no assistant.
+pub const ASSISTANT_URL: &str = "https://procreative.ro/forma-assistant/index.php";
 
 /// The model's instructions.
 const GUIDE: &str = include_str!("../assistant/guide.md");
