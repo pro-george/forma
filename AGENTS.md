@@ -117,8 +117,9 @@ own rules further down still apply to that code. Forma-specific facts first:
   checks each). Control channel: `ui.print_check`, `ui.make`.
 - The assistant (`crates/ui-egui/src/assistant.rs`): a person says what they want and a model
   hosted by Groq builds it through Forma's commands, in the browser and on the phone too. The
-  conversation goes to Forma's proxy (`deploy/assistant-proxy/worker.js`, a Cloudflare Worker
-  that holds the Groq key, chooses the model and answers Forma's pages only); its address is
+  conversation goes to Forma's proxy (`deploy/assistant-proxy/`: `cpanel/` in PHP for Pro
+  Creative's hosting, or `worker.js` for a Cloudflare Worker; it holds the Groq key, chooses the
+  model and answers Forma's pages only); its address is
   `ASSISTANT_URL`, and nothing of the assistant shows while that is empty. No key is ever in
   this repository or in the app. What the model knows of Forma is the guide sent with every
   request (`crates/ui-egui/assistant/guide.md`): keep it short, and put nothing in it that was

@@ -17,3 +17,7 @@ mutants.out*/
 /corpus/
 
 # Separately compiled original plugin example.
+# The assistant proxy's key and settings live on its host only.
+deploy/assistant-proxy/cpanel/key.php
+deploy/assistant-proxy/cpanel/forma-assistant-key.php
+deploy/assistant-proxy/cpanel/settings.php
