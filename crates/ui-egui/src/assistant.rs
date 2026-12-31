@@ -34,6 +34,9 @@ pub const ASSISTANT_URL: &str = "https://procreative.ro/forma-assistant/index.ph
 const GUIDE: &str = include_str!("../assistant/guide.md");
 /// Requests one message may take: each is an answer or a round of tool calls.
 const MAX_ROUNDS: usize = 14;
+/// Times one message waits out the service's limit, and the longest single wait, in seconds.
+const MAX_HOLDS: usize = 8;
+const MAX_HOLD: f64 = 70.0;
 /// Commands one `run` may hold.
 const MAX_COMMANDS: usize = 60;
 /// Characters of conversation sent with a request; older messages are dropped whole.
@@ -77,6 +80,11 @@ pub struct State {
     waiting: bool,
     /// Requests this message has taken.
     rounds: usize,
+    /// The service asked to wait its limit out: when to ask again. The message is still being
+    /// answered, with no request out.
+    again: Option<web_time::Instant>,
+    /// Times this message has waited so.
+    holds: usize,
     /// The undo depth before this message's first change.
     undo_at: Option<usize>,
     /// This message ran a command: the design is framed again when it is answered.
@@ -105,6 +113,8 @@ impl Default for State {
             rx: Mutex::new(rx),
             waiting: false,
             rounds: 0,
+            again: None,
+            holds: 0,
             undo_at: None,
             changed: false,
             stale: 0,
@@ -421,6 +431,8 @@ pub fn send(app: &mut SolveApp, text: &str) {
     let design = brief(app);
     app.assistant.messages.push(json!({"role": "user", "content": format!("{text}\n\n[The design now: {design}]")}));
     app.assistant.rounds = 0;
+    app.assistant.holds = 0;
+    app.assistant.again = None;
     app.assistant.undo_at = Some(app.session.undo.len());
     app.assistant.to_end = true;
     request(app);
@@ -429,6 +441,7 @@ pub fn send(app: &mut SolveApp, text: &str) {
 /// The message is answered: everything it changed is one step to undo.
 fn finish(app: &mut SolveApp) {
     app.assistant.waiting = false;
+    app.assistant.again = None;
     if let Some(at) = app.assistant.undo_at.take()
         && app.session.undo.len() > at + 1
     {
@@ -443,7 +456,10 @@ fn finish(app: &mut SolveApp) {
 /// Stop the message being answered. What it already changed stays, as one step to undo.
 pub fn stop(app: &mut SolveApp) {
     if app.assistant.waiting {
-        app.assistant.stale += 1;
+        // A message that is only waiting its turn has no request out, so no answer to throw away.
+        if app.assistant.again.take().is_none() {
+            app.assistant.stale += 1;
+        }
         app.assistant.items.push(Item::Problem(app.tr_label("Stopped.").to_string()));
         forget_unanswered(app);
         finish(app);
@@ -472,14 +488,51 @@ pub fn new_chat(app: &mut SolveApp) {
 fn problem(app: &SolveApp, status: u16, body: &[u8]) -> String {
     let said = serde_json::from_slice::<Value>(body).ok().and_then(|v| v.pointer("/error/message").and_then(Value::as_str).map(str::to_owned));
     match (status, said) {
+        (429, Some(said)) if said.contains("per day") || said.contains("for today") => app.tr_label("The assistant has reached its limit for today. Try again tomorrow.").to_string(),
         (429, _) => app.tr_label("The assistant is busy: too many requests. Try again in a minute.").to_string(),
         (_, Some(said)) => clip(&said, 300),
         (status, None) => format!("{} ({status})", app.tr_label("The assistant could not answer.")),
     }
 }
 
+/// How long a refusal for a limit asks to wait, in seconds, when that is short enough to sit
+/// out: the service says "…try again in 25.38s" (or `1m3s`, `350ms`). A day's limit, a longer
+/// wait and a refusal that names no time are not waited for.
+fn turn_in(body: &[u8]) -> Option<f64> {
+    let said = serde_json::from_slice::<Value>(body).ok()?.pointer("/error/message")?.as_str()?.to_owned();
+    if said.contains("per day") {
+        return None;
+    }
+    let mut rest = said.split("try again in ").nth(1)?;
+    let (mut total, mut found) = (0.0, false);
+    loop {
+        let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(rest.len());
+        let Some(value) = rest.get(..end).and_then(|n| n.parse::<f64>().ok()) else { break };
+        let unit = rest.get(end..).unwrap_or("");
+        let (scale, taken) = if unit.starts_with("ms") {
+            (0.001, 2)
+        } else if unit.starts_with('h') {
+            (3600.0, 1)
+        } else if unit.starts_with('m') {
+            (60.0, 1)
+        } else if unit.starts_with('s') {
+            (1.0, 1)
+        } else {
+            break;
+        };
+        total += value * scale;
+        found = true;
+        rest = unit.get(taken..).unwrap_or("");
+    }
+    (found && total.is_finite() && (0.0..=MAX_HOLD).contains(&total)).then_some(total)
+}
+
 /// Take what arrived: an answer ends the message, tool calls are run and answered.
 fn poll(app: &mut SolveApp) {
+    if app.assistant.waiting && app.assistant.again.is_some_and(|at| web_time::Instant::now() >= at) {
+        app.assistant.again = None;
+        request(app);
+    }
     loop {
         let reply = match app.assistant.rx.lock() {
             Ok(rx) => rx.try_recv().ok(),
@@ -504,6 +557,16 @@ fn poll(app: &mut SolveApp) {
         };
         let message = serde_json::from_slice::<Value>(&body).ok().and_then(|v| v.pointer("/choices/0/message").cloned());
         let Some(message) = message.filter(|_| status == 200) else {
+            // Over the service's limit for the minute: wait it out and ask again, a few times.
+            if status == 429
+                && app.assistant.holds < MAX_HOLDS
+                && let Some(wait) = turn_in(&body)
+            {
+                app.assistant.holds += 1;
+                let wait = std::time::Duration::try_from_secs_f64(wait + 0.5).unwrap_or(std::time::Duration::from_secs(30));
+                app.assistant.again = Some(web_time::Instant::now() + wait);
+                continue;
+            }
             let said = problem(app, status, &body);
             app.assistant.items.push(Item::Problem(said));
             forget_unanswered(app);
@@ -589,6 +652,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context, rect: Rect) {
     };
     let items = app.assistant.items.clone();
     let waiting = app.assistant.waiting;
+    let holding = app.assistant.again.is_some();
     let mut draft = std::mem::take(&mut app.assistant.draft);
     let to_end = std::mem::take(&mut app.assistant.to_end);
     let (mut close, mut fresh, mut sent, mut halt) = (false, false, false, false);
@@ -600,7 +664,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context, rect: Rect) {
             if items.is_empty() {
                 note(ui, app.tr_label("Say what to make or change: a hook for a 20 mm shelf, make it 10 mm wider, round the corners."), t.text_dim);
             } else {
-                conversation(ui, &items, waiting, room, to_end);
+                conversation(ui, &items, waiting, holding, room, to_end);
             }
             ui.add_space(t.space_8);
             (sent, halt) = composer(ui, &mut draft, waiting, app.tr_label("Describe it…"));
@@ -666,7 +730,7 @@ fn note(ui: &mut egui::Ui, words: &str, color: egui::Color32) {
 }
 
 /// The conversation, newest at the bottom, in at most `room` of height.
-fn conversation(ui: &mut egui::Ui, items: &[Item], waiting: bool, room: f32, to_end: bool) {
+fn conversation(ui: &mut egui::Ui, items: &[Item], waiting: bool, holding: bool, room: f32, to_end: bool) {
     let t = Tokens::get();
     let width = ui.available_width();
     egui::ScrollArea::vertical().id_salt("forma_assistant_talk").max_height(room).auto_shrink([false, true]).stick_to_bottom(true).show(ui, |ui| {
@@ -730,7 +794,8 @@ fn conversation(ui: &mut egui::Ui, items: &[Item], waiting: bool, room: f32, to_
         if waiting {
             ui.add_space(t.space_8);
             let dots = ".".repeat(1 + (ui.input(|i| i.time) * 2.5) as usize % 3);
-            let galley = ui.painter().layout_no_wrap(format!("{}{dots}", solidcraft_ui_text::tr_label("Working")), egui::FontId::proportional(t.font_small), t.text_dim);
+            let words = solidcraft_ui_text::tr_label(if holding { "Waiting for the model's turn" } else { "Working" });
+            let galley = ui.painter().layout_no_wrap(format!("{words}{dots}"), egui::FontId::proportional(t.font_small), t.text_dim);
             let (line, _) = ui.allocate_exact_size(vec2(wide, galley.size().y), Sense::hover());
             ui.painter().galley(line.min, galley, t.text_dim);
         }
@@ -813,7 +878,7 @@ pub(crate) fn control(app: &mut SolveApp, p: &Value) -> Value {
             Item::Problem(text) => json!({"problem": text}),
         })
         .collect();
-    json!({"available": available(app), "open": app.assistant.open, "waiting": app.assistant.waiting, "rounds": app.assistant.rounds, "items": items, "undo": app.session.undo.len()})
+    json!({"available": available(app), "open": app.assistant.open, "waiting": app.assistant.waiting, "holding": app.assistant.again.is_some(), "holds": app.assistant.holds, "rounds": app.assistant.rounds, "items": items, "undo": app.session.undo.len()})
 }
 
 /// The model's side of the conversation, for tests and for reading what was sent.

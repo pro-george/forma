@@ -63,11 +63,12 @@ fn box_script() -> Value {
     ])
 }
 
-/// Nothing of the assistant shows, and nothing is asked, until an address is set.
+/// Nothing of the assistant shows, and nothing is asked, while there is no address.
 #[test]
 fn without_an_address_there_is_no_assistant() {
     let mut h = Harness::new();
     h.app.services.assistant_post = Some(Arc::new(|_: &str, _: Vec<u8>, _| panic!("nothing may be sent")));
+    h.call("ui.assistant", json!({"url": ""}));
     h.call("ui.home", json!({"open": false}));
     h.frames(2);
     let state = h.call("ui.assistant", json!({"open": true}));
@@ -226,6 +227,58 @@ fn a_refusal_from_the_service_is_said() {
     }));
     let state = say(&mut h, "a cube");
     assert!(state["items"].as_array().unwrap().last().unwrap()["problem"].as_str().unwrap().contains("offline"), "{state}");
+}
+
+/// A refusal for the minute's limit is waited out and asked again; a day's limit is said.
+#[test]
+fn a_limit_for_the_minute_is_waited_out() {
+    let mut h = Harness::new();
+    let asked = Arc::new(Mutex::new(0usize));
+    let count = asked.clone();
+    h.app.services.assistant_post = Some(Arc::new(move |_: &str, _: Vec<u8>, done| {
+        let mut n = count.lock().unwrap();
+        *n += 1;
+        let answer = if *n == 1 {
+            (429, json!({"error": {"message": "Rate limit reached on tokens per minute (TPM): Limit 8000, Used 6943, Requested 4441. Please try again in 50ms. Need more tokens?"}}))
+        } else {
+            (200, json!({"choices": [{"message": {"role": "assistant", "content": "Here it is."}}]}))
+        };
+        let _ = done.send(Ok((answer.0, answer.1.to_string().into_bytes())));
+    }));
+    h.call("ui.assistant", json!({"url": "https://assistant.test"}));
+    h.call("ui.home", json!({"open": false}));
+    h.call("ui.assistant", json!({"say": "a cube"}));
+    h.frames(1);
+    let held = h.call("ui.assistant", json!({}));
+    assert_eq!(held["result"]["holding"], true, "{held}");
+    assert_eq!(held["result"]["waiting"], true, "{held}");
+    let mut state = Value::Null;
+    for _ in 0..200 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        h.frames(1);
+        state = h.call("ui.assistant", json!({}))["result"].clone();
+        if state["waiting"] == false {
+            break;
+        }
+    }
+    assert_eq!(state["items"].as_array().unwrap().last().unwrap()["forma"], "Here it is.", "{state}");
+    assert_eq!(*asked.lock().unwrap(), 2);
+
+    // A message that is waiting its turn stops at once, and the next one is answered.
+    *asked.lock().unwrap() = 0;
+    h.call("ui.assistant", json!({"say": "another"}));
+    h.frames(1);
+    let stopped = h.call("ui.assistant", json!({"stop": true}));
+    assert_eq!(stopped["result"]["waiting"], false, "{stopped}");
+    let state = say(&mut h, "and another");
+    assert_eq!(state["items"].as_array().unwrap().last().unwrap()["forma"], "Here it is.", "{state}");
+
+    h.app.services.assistant_post = Some(Arc::new(|_: &str, _: Vec<u8>, done| {
+        let said = "Rate limit reached on tokens per day (TPD): Limit 200000, Used 199000, Requested 4441. Please try again in 31m2.5s.";
+        let _ = done.send(Ok((429, json!({"error": {"message": said}}).to_string().into_bytes())));
+    }));
+    let state = say(&mut h, "one more");
+    assert!(state["items"].as_array().unwrap().last().unwrap()["problem"].as_str().unwrap().contains("today"), "{state}");
 }
 
 /// The chat is drawn: a button on a desktop, a button in the bar on a phone, the conversation

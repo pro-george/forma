@@ -128,6 +128,8 @@ own rules further down still apply to that code. Forma-specific facts first:
   `control::execute`, each past `agent_chat::gate` and the `offered` list: the design only,
   never files, preferences or the interface), `look`, `find` and `describe`; every `run`
   answer ends with the design as it stands and its print check. One message is one undo step.
+  When Groq refuses a request for its limit a minute and says when to try again, the message
+  waits that out and asks again (`turn_in`, at most `MAX_HOLDS` times); a day's limit is said.
   The host sends the request (`Services::assistant_post`: a thread on the desktop, `fetch` in
   the browser). The chat is a card in the view's lower right corner, a sheet under the top bar
   on a phone (clear of the keyboard), and a box on the start page that opens a new design.
